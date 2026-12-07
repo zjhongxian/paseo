@@ -1,7 +1,9 @@
 import { memo, useCallback, useMemo, useState, type ReactElement } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Pencil, Search, X } from "lucide-react-native";
+import Pencil from "lucide-react-native/icons/pencil";
+import Search from "lucide-react-native/icons/search";
+import X from "lucide-react-native/icons/x";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   ContextMenu,
