@@ -41,6 +41,7 @@ function getFallbackTabOptionLabel(
     agent: string;
     changes: string;
     files: string;
+    history: string;
     pullRequest: string;
   },
 ): string {
@@ -68,6 +69,9 @@ function getFallbackTabOptionLabel(
   if (tab.target.kind === "files") {
     return labels.files;
   }
+  if (tab.target.kind === "agent_history") {
+    return labels.history;
+  }
   if (tab.target.kind === "pull_request") {
     return labels.pullRequest;
   }
@@ -88,6 +92,7 @@ function getFallbackTabOptionDescription(
     browser: string;
     changes: string;
     files: string;
+    history: string;
     pullRequest: string;
   },
 ): string {
@@ -120,6 +125,9 @@ function getFallbackTabOptionDescription(
   }
   if (tab.target.kind === "files") {
     return labels.files;
+  }
+  if (tab.target.kind === "agent_history") {
+    return labels.history;
   }
   if (tab.target.kind === "pull_request") {
     return labels.pullRequest;
@@ -283,6 +291,7 @@ function MobileWorkspaceTabOption({
       agent: t("workspace.tabs.fallback.agent"),
       changes: t("panels.diff.changesLabel"),
       files: t("panels.files.label"),
+      history: t("panels.agentHistory.label"),
       pullRequest: t("panels.pullRequest.label"),
     }),
     [t],
@@ -359,6 +368,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
       agent: t("workspace.tabs.fallback.agent"),
       changes: t("panels.diff.changesLabel"),
       files: t("panels.files.label"),
+      history: t("panels.agentHistory.label"),
       pullRequest: t("panels.pullRequest.label"),
     }),
     [t],

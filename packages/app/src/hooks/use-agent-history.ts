@@ -18,10 +18,16 @@ import { buildAgentDirectoryState } from "@/utils/agent-directory-sync";
 import { agentHistoryQueryKey, allAgentHistoryQueryKey } from "./agent-history-query-key";
 
 const AGENT_HISTORY_PAGE_LIMIT = 200;
-const AGENT_HISTORY_SORT: NonNullable<FetchAgentHistoryOptions["sort"]> = [
-  { key: "updated_at", direction: "desc" },
-];
+const DEFAULT_AGENT_HISTORY_SORT: AgentHistorySortKey = "updated_at";
 const AGENT_HISTORY_ALL_HOSTS_FAILED_MESSAGE = "No connected hosts could load agent history";
+
+export type AgentHistorySortKey = "updated_at" | "created_at";
+
+interface AgentHistoryQueryOptions {
+  workspaceId?: string;
+  excludeSubagents?: boolean;
+  sort?: AgentHistorySortKey;
+}
 
 export interface AgentHistoryResult {
   agents: AggregatedAgent[];
@@ -78,15 +84,35 @@ interface AgentHistoryBatchPage {
 
 type AgentHistoryCursorByServerId = Record<string, string | null>;
 
-export async function fetchAgentHistoryPage(input: {
-  client: AgentHistoryClient;
-  serverId: string;
-  cursor: string | null;
-  search?: string;
-}): Promise<AgentHistoryPage> {
+function historyRequestSort(
+  sort: AgentHistorySortKey,
+): NonNullable<FetchAgentHistoryOptions["sort"]> {
+  return [{ key: sort, direction: "desc" }];
+}
+
+function historyRequestFilter(input: AgentHistoryQueryOptions): FetchAgentHistoryOptions["filter"] {
+  if (!input.workspaceId && !input.excludeSubagents) return undefined;
+  return {
+    ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+    includeArchived: true,
+    ...(input.excludeSubagents ? { excludeSubagents: true } : {}),
+  };
+}
+
+export async function fetchAgentHistoryPage(
+  input: AgentHistoryQueryOptions & {
+    client: AgentHistoryClient;
+    serverId: string;
+    cursor: string | null;
+    search?: string;
+  },
+): Promise<AgentHistoryPage> {
+  const sort = input.sort ?? DEFAULT_AGENT_HISTORY_SORT;
+  const filter = historyRequestFilter(input);
   const payload = await input.client.fetchAgentHistory({
+    ...(filter ? { filter } : {}),
     ...(input.search ? { search: input.search } : {}),
-    sort: AGENT_HISTORY_SORT,
+    sort: historyRequestSort(sort),
     page: input.cursor
       ? { limit: AGENT_HISTORY_PAGE_LIMIT, cursor: input.cursor }
       : { limit: AGENT_HISTORY_PAGE_LIMIT },
@@ -122,8 +148,12 @@ export async function fetchAgentHistoryPage(input: {
   };
 }
 
-function sortByLatestActivity(agents: AggregatedAgent[]): AggregatedAgent[] {
-  return [...agents].sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
+function sortAgentHistory(agents: AggregatedAgent[], sort: AgentHistorySortKey): AggregatedAgent[] {
+  return [...agents].sort((left, right) => {
+    const leftTime = sort === "created_at" ? left.createdAt : left.lastActivityAt;
+    const rightTime = sort === "created_at" ? right.createdAt : right.lastActivityAt;
+    return rightTime.getTime() - leftTime.getTime();
+  });
 }
 
 /**
@@ -164,11 +194,14 @@ function getNextAgentHistoryPageParam(
   return Object.keys(cursorByServerId).length > 0 ? cursorByServerId : null;
 }
 
-export async function fetchAgentHistoryBatch(input: {
-  hosts: readonly AgentHistoryHost[];
-  cursorByServerId: AgentHistoryCursorByServerId | null;
-  search?: string;
-}): Promise<AgentHistoryBatchPage> {
+export async function fetchAgentHistoryBatch(
+  input: AgentHistoryQueryOptions & {
+    hosts: readonly AgentHistoryHost[];
+    cursorByServerId: AgentHistoryCursorByServerId | null;
+    search?: string;
+  },
+): Promise<AgentHistoryBatchPage> {
+  const sort = input.sort ?? DEFAULT_AGENT_HISTORY_SORT;
   const cursorByServerId = input.cursorByServerId ?? {};
   const hasCursorFilter = Object.keys(cursorByServerId).length > 0;
   const hostsToFetch = hasCursorFilter
@@ -181,6 +214,9 @@ export async function fetchAgentHistoryBatch(input: {
         client: host.client,
         serverId: host.serverId,
         cursor: cursorByServerId[host.serverId] ?? null,
+        ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
+        ...(input.excludeSubagents ? { excludeSubagents: true } : {}),
+        sort,
         ...(input.search ? { search: input.search } : {}),
       });
       return { host, page };
@@ -212,7 +248,7 @@ export async function fetchAgentHistoryBatch(input: {
     pages.map(({ host, page }) => [host.serverId, page.pageInfo]),
   );
   return {
-    agents: sortByLatestActivity(agents),
+    agents: sortAgentHistory(agents, sort),
     pageInfoByServerId,
     hostErrors,
     ...(input.search
@@ -221,20 +257,22 @@ export async function fetchAgentHistoryBatch(input: {
   };
 }
 
-export function useAgentHistory(options: {
-  serverId?: string | null;
-  /** Restrict an all-hosts query to these hosts. */
-  serverIds?: readonly string[];
-  enabled?: boolean;
-  search?: string;
-  /**
-   * Leave out hosts that predate search, instead of searching no host. For a surface that adds
-   * history matches to other results, where a missing host is not a claim of "no matches".
-   */
-  searchableHostsOnly?: boolean;
-  /** Keep the previous query's results until the next query's arrive. */
-  keepPreviousResults?: boolean;
-}): AgentHistoryResult {
+export function useAgentHistory(
+  options: AgentHistoryQueryOptions & {
+    serverId?: string | null;
+    /** Restrict an all-hosts query to these hosts. */
+    serverIds?: readonly string[];
+    enabled?: boolean;
+    search?: string;
+    /**
+     * Leave out hosts that predate search, instead of searching no host. For a surface that adds
+     * history matches to other results, where a missing host is not a claim of "no matches".
+     */
+    searchableHostsOnly?: boolean;
+    /** Keep the previous query's results until the next query's arrive. */
+    keepPreviousResults?: boolean;
+  },
+): AgentHistoryResult {
   const { t } = useTranslation();
   const daemons = useHosts();
   const runtime = getHostRuntimeStore();
@@ -295,12 +333,18 @@ export function useAgentHistory(options: {
     const trimmed = options.search?.trim() ?? "";
     return isSearchSupported ? trimmed : "";
   }, [isSearchSupported, options.search]);
+  const sort = options.sort ?? DEFAULT_AGENT_HISTORY_SORT;
+  const workspaceId = options.workspaceId ?? null;
+  const excludeSubagents = options.excludeSubagents === true;
   const queryKey = useMemo(
     () => [
       ...(serverId ? agentHistoryQueryKey(serverId) : allAgentHistoryQueryKey(targetServerIds)),
+      workspaceId,
+      excludeSubagents,
+      sort,
       search,
     ],
-    [search, serverId, targetServerIds],
+    [excludeSubagents, search, serverId, sort, targetServerIds, workspaceId],
   );
   const serverLabelById = useMemo(
     () => new Map(daemons.map((daemon) => [daemon.serverId, daemon.label])),
@@ -330,6 +374,9 @@ export function useAgentHistory(options: {
       return fetchAgentHistoryBatch({
         hosts: targetHosts,
         cursorByServerId: pageParam,
+        ...(workspaceId ? { workspaceId } : {}),
+        ...(excludeSubagents ? { excludeSubagents: true } : {}),
+        sort,
         ...(search ? { search } : {}),
       });
     },
@@ -368,8 +415,8 @@ export function useAgentHistory(options: {
         serverLabel: serverLabelById.get(agent.serverId) ?? agent.serverLabel,
       }),
     );
-    return sortByLatestActivity(labelledAgents);
-  }, [data?.pages, serverLabelById]);
+    return sortAgentHistory(labelledAgents, sort);
+  }, [data?.pages, serverLabelById, sort]);
   const isInitialLoad = isLoading && agents.length === 0;
   const isRevalidating = isFetching && !isFetchingNextPage && agents.length > 0;
   const isSearchTruncated = Boolean(search && data?.pages.some((page) => page.isSearchTruncated));
