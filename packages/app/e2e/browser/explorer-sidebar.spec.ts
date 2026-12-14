@@ -103,6 +103,34 @@ async function openAgentHistoryPanel(page: Parameters<typeof ensureExplorerSideb
   return explorer;
 }
 
+test("remembers the open sidebar and selected session history tab after reload", async ({
+  page,
+}) => {
+  const workspace = await seedWorkspace({ repoPrefix: "agent-history-restore-" });
+
+  try {
+    await gotoWorkspace(page, workspace.workspaceId);
+    const explorer = await openAgentHistoryPanel(page);
+    await expect(explorer.getByTestId("workspace-tab-agent_history")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await page.reload();
+    await waitForWorkspaceTabsVisible(page);
+
+    const restoredExplorer = explorerSidebar(page);
+    await expect(restoredExplorer).toBeVisible();
+    await expect(restoredExplorer.getByTestId("workspace-tab-agent_history")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(restoredExplorer.getByTestId("agent-history-panel")).toBeVisible();
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 async function launchExplorerPanel(
   page: Parameters<typeof ensureExplorerSidebar>[0],
   name: string,
