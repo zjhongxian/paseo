@@ -120,6 +120,13 @@ When Mo requests an APK, use `npm run build:apk:arm64` for an ARM64 build: write
 
 See [docs/development.md](docs/development.md) for full setup, build sync requirements, and debugging.
 
+## Packaging
+
+- On this machine, package only the Windows portable (免安装) build unless the user explicitly asks for another target. Do not build installers, DMG, AppImage, deb, rpm, or other platform targets.
+- Use the debug configuration for feature development and testing: `npm run build:desktop:debug` writes an unpacked app with the blueprint icon to `packages/desktop/release/debug/`.
+- Build the release version only when the user asks for it, at the end of a feature cycle. Release builds still output only the Windows portable build.
+- Do not run the release playbook below (version bump, tag, publish) without explicit approval.
+
 ## Release branches
 
 Merge normal PRs into `main`, including while a beta soaks or a release is being finalized. Each

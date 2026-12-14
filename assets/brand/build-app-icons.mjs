@@ -426,11 +426,19 @@ async function buildDesktopIcons() {
     write(`${assets}/${file}`, await production.png(size));
   }
 
-  const icoEntries = [];
-  for (const size of [32, 16, 24, 48, 64, 256]) {
-    icoEntries.push({ size, png: await production.png(size) });
-  }
-  write(`${assets}/icon.ico`, encodeIco(icoEntries));
+  const windowsIco = async (icon) => {
+    const entries = [];
+    for (const size of [32, 16, 24, 48, 64, 256]) {
+      entries.push({ size, png: await icon.png(size) });
+    }
+    return encodeIco(entries);
+  };
+  write(`${assets}/icon.ico`, await windowsIco(production));
+  // Packaged debug builds embed this one, so they are told apart from the release exe.
+  write(
+    `${assets}/icon-dev.ico`,
+    await windowsIco(desktopIcon(BLUEPRINT, "flat", WINDOWS_LINUX_TILE_ON_CANVAS)),
+  );
   write(
     `${assets}/icon.icns`,
     await encodeIcns(desktopIcon(PRODUCTION, "flat", MACOS_TILE_ON_CANVAS)),
