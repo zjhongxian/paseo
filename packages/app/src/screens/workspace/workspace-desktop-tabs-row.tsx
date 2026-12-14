@@ -222,6 +222,7 @@ interface WorkspaceNewTabButtonProps {
   host: PaneHost;
   launchPurpose: WorkspaceTabLaunchPurpose;
   serverId: string;
+  workspaceId?: string;
   paneId?: string;
   shortcutKeys: ShortcutKey[][] | null;
   placement: "inline" | "toolbar";
@@ -232,6 +233,7 @@ function WorkspaceNewTabButton({
   host,
   launchPurpose,
   serverId,
+  workspaceId,
   paneId,
   shortcutKeys,
   placement,
@@ -251,6 +253,7 @@ function WorkspaceNewTabButton({
       </ToolbarButton>
       <WorkspaceNewTabMenuContent
         serverId={serverId}
+        workspaceId={workspaceId}
         purpose={launchPurpose}
         host={host}
         panePanelKinds={panePanelKinds}
@@ -271,6 +274,7 @@ function WorkspacePaneToolbarActions({
   showMaximizeAction,
   paneMaximized,
   serverId,
+  workspaceId,
   paneId,
   newTabShortcutKeys,
   onSplitRight,
@@ -285,6 +289,7 @@ function WorkspacePaneToolbarActions({
   showMaximizeAction: boolean;
   paneMaximized: boolean;
   serverId: string;
+  workspaceId?: string;
   paneId?: string;
   newTabShortcutKeys: ShortcutKey[][] | null;
   onSplitRight?: () => void;
@@ -323,6 +328,7 @@ function WorkspacePaneToolbarActions({
           launchPurpose={launchPurpose}
           placement="toolbar"
           serverId={serverId}
+          workspaceId={workspaceId}
           paneId={paneId}
           shortcutKeys={newTabShortcutKeys}
         />
@@ -621,6 +627,7 @@ function getFallbackTabLabel(
     agent: string;
     changes: string;
     files: string;
+    history: string;
     pullRequest: string;
   },
 ): string {
@@ -644,6 +651,9 @@ function getFallbackTabLabel(
   }
   if (tab.target.kind === "files") {
     return labels.files;
+  }
+  if (tab.target.kind === "agent_history") {
+    return labels.history;
   }
   if (tab.target.kind === "pull_request") {
     return labels.pullRequest;
@@ -1280,6 +1290,7 @@ function ResolvedWorkspaceDesktopTabsRow({
       agent: t("workspace.tabs.fallback.agent"),
       changes: t("panels.diff.changesLabel"),
       files: t("panels.files.label"),
+      history: t("panels.agentHistory.label"),
       pullRequest: t("panels.pullRequest.label"),
     }),
     [t],
@@ -1519,6 +1530,7 @@ function ResolvedWorkspaceDesktopTabsRow({
               launchPurpose={launchPurpose}
               placement="inline"
               serverId={normalizedServerId}
+              workspaceId={normalizedWorkspaceId}
               paneId={paneId}
               shortcutKeys={newTabKeys}
             />
@@ -1541,6 +1553,7 @@ function ResolvedWorkspaceDesktopTabsRow({
         showMaximizeAction={showPaneMaximizeAction}
         paneMaximized={paneMaximized}
         serverId={normalizedServerId}
+        workspaceId={normalizedWorkspaceId}
         paneId={paneId}
         newTabShortcutKeys={newTabKeys}
         onSplitRight={onSplitRight}
