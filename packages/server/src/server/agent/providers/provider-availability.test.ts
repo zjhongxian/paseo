@@ -1,7 +1,8 @@
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { codexStoreInstallLocation } from "./codex/store-install.js";
 
 import { createTestLogger } from "../../../test-utils/test-logger.js";
 import type { AgentProvider } from "../agent-sdk-types.js";
@@ -11,6 +12,10 @@ import { AgentStorage } from "../agent-storage.js";
 import { ClaudeAgentClient } from "./claude/agent.js";
 import { CodexAppServerAgentClient, findDefaultCodexBinary } from "./codex-app-server-agent.js";
 import { OpenCodeAgentClient } from "./opencode-agent.js";
+
+vi.mock("./codex/store-install.js", () => ({
+  codexStoreInstallLocation: vi.fn(async () => null),
+}));
 
 const originalEnv = {
   LOCALAPPDATA: process.env.LOCALAPPDATA,
@@ -49,7 +54,12 @@ afterEach(() => {
   process.env.PATHEXT = originalEnv.PATHEXT;
   for (const dir of tempDirs.splice(0)) {
     // Windows can briefly retain a lock on the copied executable after its probe exits.
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 100,
+    });
   }
 });
 
@@ -62,26 +72,34 @@ describe("default provider availability", () => {
     await expect(client.isAvailable()).resolves.toBe(false);
   });
 
-  test("Codex reports available from a Microsoft Store install path when PATH misses codex", async () => {
+  test.each(["cache", "bundle"])("Codex finds the Store %s outside PATH", async (source) => {
     const originalPlatform = process.platform;
     const originalLocalAppData = process.env.LOCALAPPDATA;
     const root = makeTempDir("provider-availability-codex-store-");
     const emptyPathDir = join(root, "empty-path");
-    const codexBinDir = join(
-      root,
-      "Packages",
-      "OpenAI.Codex_abc123",
-      "LocalCache",
-      "Local",
-      "OpenAI",
-      "Codex",
-      "bin",
-    );
+    const bundle = join(root, "Windows Apps", "OpenAI.Codex_1");
+    if (source === "bundle") vi.mocked(codexStoreInstallLocation).mockResolvedValueOnce(bundle);
+    const codexBinDir =
+      source === "bundle"
+        ? join(bundle, "app", "resources")
+        : join(
+            root,
+            "Packages",
+            "OpenAI.Codex_abc123",
+            "LocalCache",
+            "Local",
+            "OpenAI",
+            "Codex",
+            "bin",
+          );
     const codexExe = join(codexBinDir, "codex.exe");
     mkdirSync(emptyPathDir, { recursive: true });
     mkdirSync(codexBinDir, { recursive: true });
     copyFileSync(process.execPath, codexExe);
-    Object.defineProperty(process, "platform", { value: "win32", writable: true });
+    Object.defineProperty(process, "platform", {
+      value: "win32",
+      writable: true,
+    });
     process.env.LOCALAPPDATA = root;
     isolatePathTo(emptyPathDir);
     process.env.PATHEXT = ".EXE";
@@ -90,9 +108,13 @@ describe("default provider availability", () => {
       const client = new CodexAppServerAgentClient(createTestLogger());
 
       await expect(findDefaultCodexBinary()).resolves.toBe(codexExe);
+      if (source === "bundle") vi.mocked(codexStoreInstallLocation).mockResolvedValueOnce(bundle);
       await expect(client.isAvailable()).resolves.toBe(true);
     } finally {
-      Object.defineProperty(process, "platform", { value: originalPlatform, writable: true });
+      Object.defineProperty(process, "platform", {
+        value: originalPlatform,
+        writable: true,
+      });
       if (originalLocalAppData === undefined) {
         delete process.env.LOCALAPPDATA;
       } else {

@@ -2,6 +2,7 @@ import type { ProviderOptions } from "@getpaseo/protocol/agent-types";
 import { applyProviderOptionsPatch } from "../option-controls.js";
 import { assertChangesAreLive, validateProviderOptions } from "../provider-options.js";
 import { CodexBackgroundInventory } from "./codex/background-inventory.js";
+import { codexStoreInstallLocation } from "./codex/store-install.js";
 import {
   type CodexPromptInput,
   type CodexSkillPromptBlock,
@@ -647,18 +648,18 @@ export async function findCodexMicrosoftStoreBinary(probe = true): Promise<strin
   }
 
   const packageRoot = codexMicrosoftStorePackageRoot();
-  if (!packageRoot) {
-    return null;
+  if (packageRoot) {
+    const entries = await fs.readdir(packageRoot, { withFileTypes: true }).catch(() => []);
+    for (const candidate of codexMicrosoftStoreBinaryCandidates(packageRoot, entries)) {
+      if (probe ? await probeExecutable(candidate) : await findExecutable(candidate, { probe })) {
+        return candidate;
+      }
+    }
   }
 
-  let entries: Dirent[];
-  try {
-    entries = await fs.readdir(packageRoot, { withFileTypes: true });
-  } catch {
-    return null;
-  }
-
-  for (const candidate of codexMicrosoftStoreBinaryCandidates(packageRoot, entries)) {
+  const install = await codexStoreInstallLocation();
+  if (install) {
+    const candidate = path.join(install, "app", "resources", "codex.exe");
     if (probe ? await probeExecutable(candidate) : await findExecutable(candidate, { probe })) {
       return candidate;
     }
