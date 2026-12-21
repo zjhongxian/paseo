@@ -384,6 +384,7 @@ function migrateVersionOneWorkspaceLayout(input: {
   const preservedTabs = collectAllTabs(strippedLayout.root).filter(
     (tab) =>
       legacyExplorerPane.tabIds.includes(tab.tabId) &&
+      tab.target.kind !== "agent_history" &&
       tab.target.kind !== "files" &&
       tab.target.kind !== "changes_tree",
   );

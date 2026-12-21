@@ -16,10 +16,11 @@ fixed-target labels and icons from that registration, filter by host, and never 
 panel type for another. Tab moves reject unsupported destinations, and placement resolves only to
 a compatible pane.
 
-Files and Changes are the Explorer defaults. Their panel manifests mark them as singletons,
-so a pane’s + menu omits each while that pane already contains it. Closing one makes its menu
-item available again. Other compatible tabs, including agents, terminals, files, and diffs,
-can move between Explorer and main panes.
+Files and Changes are the Explorer defaults. Session history is an optional singleton that lists
+the current workspace's root agents and reveals an existing agent tab where it lives. Their panel
+manifests mark all three as singletons, so a pane’s + menu omits each while that pane already
+contains it. Closing one makes its menu item available again. Other compatible tabs, including
+agents, terminals, files, and diffs, can move between Explorer and main panes.
 Keep panel implementations independent of either shell. `WorkspacePanelHost` owns mounting and
 retention. The shared Explorer owns its tab rail; `ExplorerFrame` reads `trailing.placement`,
 `trailing.width`, `trailing.minWidth`, and `trailing.containerWidth` directly from `ShellLayout`

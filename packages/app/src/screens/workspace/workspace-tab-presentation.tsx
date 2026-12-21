@@ -3,9 +3,11 @@ import { StatusIcon } from "@/components/status-icon";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import Check from "lucide-react-native/icons/check";
+import X from "lucide-react-native/icons/x";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import invariant from "tiny-invariant";
+import { PressHighlight } from "@/components/ui/press-highlight";
 import { getPanelRegistration, type PanelIconProps } from "@/panels/panel-registry";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
@@ -129,6 +131,7 @@ interface WorkspaceTabIconProps {
 }
 
 const ThemedCheckIcon = withUnistyles(Check);
+const ThemedCloseIcon = withUnistyles(X);
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 export function WorkspaceTabIcon({
   presentation,
@@ -157,6 +160,8 @@ interface WorkspaceTabOptionRowProps {
   selected: boolean;
   active: boolean;
   onPress: () => void;
+  /** Renders a trailing close affordance beside the row's content. */
+  onClose?: () => void;
   trailingAccessory?: ReactNode;
 }
 
@@ -165,6 +170,7 @@ export function WorkspaceTabOptionRow({
   selected,
   active,
   onPress,
+  onClose,
   trailingAccessory,
 }: WorkspaceTabOptionRowProps): ReactElement {
   const { t } = useTranslation();
@@ -219,6 +225,17 @@ export function WorkspaceTabOptionRow({
       ) : null}
       {trailingAccessory ? (
         <View style={styles.optionTrailingAccessorySlot}>{trailingAccessory}</View>
+      ) : null}
+      {onClose ? (
+        <PressHighlight
+          accessibilityRole="button"
+          accessibilityLabel={t("workspace.tabs.menu.close")}
+          hitSlop={6}
+          onPress={onClose}
+          style={styles.optionCloseButton}
+        >
+          <ThemedCloseIcon size={12} uniProps={mutedColorMapping} />
+        </PressHighlight>
       ) : null}
     </View>
   );
@@ -279,6 +296,12 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.foregroundMuted,
   },
   optionTrailingAccessorySlot: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  optionCloseButton: {
+    width: 16,
+    height: 16,
     alignItems: "center",
     justifyContent: "center",
   },

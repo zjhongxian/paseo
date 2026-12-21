@@ -885,6 +885,18 @@ export const zhCN: TranslationResources = {
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
       },
+      search: {
+        open: "搜索 Agent",
+        placeholder: "搜索 Agent",
+        clear: "清除 Agent 搜索",
+        empty: "没有找到 Agent",
+        archived: "已归档",
+        hint: "↑↓ 选择 · Enter 打开 · Esc 关闭",
+        close: "关闭 Agent 搜索",
+      },
+      agentRail: {
+        label: "Agent",
+      },
       explorerSidebar: {
         open: "打开侧边面板",
         close: "关闭侧边面板",
@@ -2568,6 +2580,22 @@ export const zhCN: TranslationResources = {
         reloadMessage: "本地更改将丢失。",
       },
     },
+    agentHistory: {
+      label: "历史会话",
+      subtitle: "当前工作区的会话",
+      tooltip: "浏览当前工作区的历史会话",
+      searchPlaceholder: "搜索会话...",
+      clearSearch: "清除会话搜索",
+      sortBy: "会话排序方式",
+      lastUpdated: "最后更新",
+      createdAt: "创建时间",
+      refresh: "刷新历史会话",
+      refreshing: "正在刷新历史会话...",
+      empty: "暂无历史会话",
+      emptySearch: "没有匹配的会话",
+      loadFailed: "无法加载历史会话",
+      searchTruncated: "还有更多匹配的会话，请缩小搜索范围",
+    },
     files: {
       label: "文件",
       subtitle: "工作区文件",
@@ -3075,6 +3103,14 @@ export const zhCN: TranslationResources = {
           full: "完整",
           collapseToolCalls: "折叠工具调用",
           collapseTurns: "折叠轮次",
+        },
+      },
+      agentTabLayout: {
+        label: "Agent 标签栏布局",
+        description: "Agent 标签显示在窗格顶部，或显示在侧边竖向栏中",
+        options: {
+          horizontal: "横向",
+          vertical: "竖向侧栏",
         },
       },
       language: {

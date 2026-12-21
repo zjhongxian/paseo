@@ -13,6 +13,7 @@ import {
 } from "../support/helpers/launcher";
 import { seedWorkspace } from "../support/helpers/seed-client";
 import { parseWsJsonFrame } from "../support/helpers/ws-frames";
+import { getServerId } from "../support/helpers/server-id";
 import {
   ensureExplorerSidebar,
   openFilesPanel,
@@ -610,4 +611,139 @@ test("loads Files and file filter automatically once the host connects after lau
     ).toBeVisible();
     await expect(explorer.getByText("Host is not connected", { exact: true })).toHaveCount(0);
   });
+});
+
+async function openAgentHistoryPanel(page: Parameters<typeof ensureExplorerSidebar>[0]) {
+  const explorer = await ensureExplorerSidebar(page);
+  await explorer.getByTestId("workspace-new-tab-button").click();
+  await page.getByTestId("workspace-new-tab-menu-history").click();
+  await expect(explorer.getByTestId("agent-history-panel")).toBeVisible();
+  return explorer;
+}
+
+test("remembers the open sidebar and selected session history tab after reload", async ({
+  page,
+}) => {
+  const workspace = await seedWorkspace({ repoPrefix: "agent-history-restore-" });
+
+  try {
+    await gotoWorkspace(page, workspace.workspaceId);
+    const explorer = await openAgentHistoryPanel(page);
+    await expect(explorer.getByTestId("workspace-tab-agent_history")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    await page.reload();
+    await waitForWorkspaceTabsVisible(page);
+
+    const restoredExplorer = explorerSidebar(page);
+    await expect(restoredExplorer).toBeVisible();
+    await expect(restoredExplorer.getByTestId("workspace-tab-agent_history")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(restoredExplorer.getByTestId("agent-history-panel")).toBeVisible();
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
+test("Session history searches, sorts, opens agents, and follows workspace selection", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const alpha = await seedMockAgentWorkspace({
+    repoPrefix: "agent-history-alpha-",
+    title: "Alpha active",
+  });
+  const beta = await seedWorkspace({ repoPrefix: "agent-history-beta-", title: "Beta workspace" });
+  const archived = await alpha.client.createAgent({
+    provider: "mock",
+    cwd: alpha.cwd,
+    workspaceId: alpha.workspaceId,
+    title: "Alpha archived",
+    modeId: "load-test",
+    model: "e2e-fast-stream",
+  });
+  await alpha.client.archiveAgent(archived.id);
+  const betaAgent = await beta.client.createAgent({
+    provider: "mock",
+    cwd: beta.repoPath,
+    workspaceId: beta.workspaceId,
+    title: "Beta only",
+    modeId: "load-test",
+    model: "e2e-fast-stream",
+  });
+
+  try {
+    await gotoWorkspace(page, alpha.workspaceId);
+    let explorer = await openAgentHistoryPanel(page);
+    const alphaActiveRow = explorer.getByTestId(`agent-history-row-${alpha.agentId}`);
+    const alphaArchivedRow = explorer.getByTestId(`agent-history-row-${archived.id}`);
+    await expect(alphaActiveRow).toBeVisible();
+    await expect(alphaArchivedRow).toBeVisible();
+    await expect(explorer.getByTestId(`agent-history-row-${betaAgent.id}`)).toHaveCount(0);
+
+    await explorer.getByTestId("workspace-new-tab-button").click();
+    await expect(page.getByTestId("workspace-new-tab-menu-history")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await explorer.getByTestId("agent-history-sort-trigger").click();
+    await page.getByTestId("agent-history-sort-created").click();
+    await expect(explorer.getByTestId("agent-history-sort-trigger")).toHaveText("Created");
+    await explorer.getByTestId("agent-history-sort-trigger").click();
+    await page.getByTestId("agent-history-sort-updated").click();
+    await expect(explorer.getByTestId("agent-history-sort-trigger")).toHaveText("Last updated");
+
+    await explorer.getByTestId("agent-history-search-input").fill("Alpha archived");
+    await expect(alphaArchivedRow).toBeVisible();
+    await expect(alphaActiveRow).toHaveCount(0);
+    await explorer.getByTestId("agent-history-search-clear").click();
+    await expect(alphaActiveRow).toBeVisible();
+
+    await alphaArchivedRow.click();
+    const archivedTab = page.getByTestId(`workspace-tab-agent_${archived.id}`).filter({
+      visible: true,
+    });
+    await expect(archivedTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("button", { name: "Unarchive", exact: true })).toBeVisible();
+    expect((await alpha.client.fetchAgent({ agentId: archived.id }))?.agent.archivedAt).toEqual(
+      expect.any(String),
+    );
+
+    await alphaActiveRow.click();
+    const activeTab = page.getByTestId(`workspace-tab-agent_${alpha.agentId}`).filter({
+      visible: true,
+    });
+    await expect(activeTab).toHaveAttribute("aria-selected", "true");
+    await alphaArchivedRow.click();
+    await expect(archivedTab).toHaveAttribute("aria-selected", "true");
+    await expect(archivedTab).toHaveCount(1);
+
+    await page.getByTestId(`sidebar-workspace-row-${getServerId()}:${beta.workspaceId}`).click();
+    await page.waitForURL((url) => url.pathname.includes(beta.workspaceId));
+    await waitForWorkspaceTabsVisible(page);
+    explorer = await openAgentHistoryPanel(page);
+    const betaRow = explorer.getByTestId(`agent-history-row-${betaAgent.id}`);
+    await expect(betaRow).toBeVisible();
+    await expect(explorer.getByTestId(`agent-history-row-${alpha.agentId}`)).toHaveCount(0);
+
+    await page.getByTestId(`sidebar-workspace-row-${getServerId()}:${alpha.workspaceId}`).click();
+    await page.waitForURL((url) => url.pathname.includes(alpha.workspaceId));
+    await waitForWorkspaceTabsVisible(page);
+    explorer = explorerSidebar(page);
+    await expect(explorer.getByTestId(`agent-history-row-${alpha.agentId}`)).toBeVisible();
+    await expect(explorer.getByTestId(`agent-history-row-${betaAgent.id}`)).toHaveCount(0);
+
+    await page.getByTestId(`sidebar-workspace-row-${getServerId()}:${beta.workspaceId}`).click();
+    await page.waitForURL((url) => url.pathname.includes(beta.workspaceId));
+    await waitForWorkspaceTabsVisible(page);
+    explorer = explorerSidebar(page);
+    await expect(betaRow).toBeVisible();
+    await explorer.getByTestId("agent-history-refresh").click();
+    await expect(betaRow).toBeVisible();
+  } finally {
+    await Promise.allSettled([alpha.cleanup(), beta.cleanup()]);
+  }
 });

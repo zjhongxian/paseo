@@ -887,6 +887,18 @@ export const ko: TranslationResources = {
         terminalProfilesMenu: "터미널 프로필",
         editTerminalProfiles: "프로필 편집",
       },
+      search: {
+        open: "에이전트 검색",
+        placeholder: "에이전트 검색",
+        clear: "에이전트 검색 지우기",
+        empty: "에이전트를 찾을 수 없습니다",
+        archived: "보관됨",
+        hint: "↑↓ 이동 · Enter 열기 · Esc 닫기",
+        close: "에이전트 검색 닫기",
+      },
+      agentRail: {
+        label: "에이전트",
+      },
       explorerSidebar: {
         open: "사이드 패널 열기",
         close: "사이드 패널 닫기",
@@ -2627,6 +2639,22 @@ export const ko: TranslationResources = {
         reloadMessage: "로컬 변경사항이 손실됩니다.",
       },
     },
+    agentHistory: {
+      label: "세션 기록",
+      subtitle: "워크스페이스 에이전트 세션",
+      tooltip: "워크스페이스 세션 기록 탐색",
+      searchPlaceholder: "세션 검색...",
+      clearSearch: "세션 검색 지우기",
+      sortBy: "세션 정렬",
+      lastUpdated: "마지막 업데이트",
+      createdAt: "생성 시간",
+      refresh: "세션 기록 새로고침",
+      refreshing: "세션 기록 새로고침 중...",
+      empty: "아직 세션이 없습니다",
+      emptySearch: "검색과 일치하는 세션이 없습니다",
+      loadFailed: "세션 기록을 불러올 수 없습니다",
+      searchTruncated: "일치하는 세션이 더 있습니다. 검색 범위를 좁혀 주세요",
+    },
     files: {
       label: "파일",
       subtitle: "워크스페이스 파일",
@@ -3191,6 +3219,14 @@ export const ko: TranslationResources = {
           full: "전체",
           collapseToolCalls: "도구 호출 접기",
           collapseTurns: "턴 접기",
+        },
+      },
+      agentTabLayout: {
+        label: "에이전트 탭 레이아웃",
+        description: "에이전트 탭을 창 상단 또는 세로 레일에 표시합니다",
+        options: {
+          horizontal: "가로",
+          vertical: "세로 레일",
         },
       },
       language: {

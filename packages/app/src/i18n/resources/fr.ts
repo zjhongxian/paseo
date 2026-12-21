@@ -893,6 +893,18 @@ export const fr: TranslationResources = {
         terminalProfilesMenu: "Profils de terminal",
         editTerminalProfiles: "Modifier les profils",
       },
+      search: {
+        open: "Rechercher des agents",
+        placeholder: "Rechercher des agents",
+        clear: "Effacer la recherche d’agents",
+        empty: "Aucun agent trouvé",
+        archived: "Archivé",
+        hint: "↑↓ pour naviguer · Entrée pour ouvrir · Échap pour fermer",
+        close: "Fermer la recherche d’agents",
+      },
+      agentRail: {
+        label: "Agents",
+      },
       explorerSidebar: {
         open: "Ouvrir la barre latérale de l’explorateur",
         close: "Fermer la barre latérale de l’explorateur",
@@ -2672,6 +2684,22 @@ export const fr: TranslationResources = {
         reloadMessage: "Vos modifications locales seront perdues.",
       },
     },
+    agentHistory: {
+      label: "Historique des sessions",
+      subtitle: "Sessions d’agents de l’espace de travail",
+      tooltip: "Parcourir l’historique des sessions de l’espace de travail",
+      searchPlaceholder: "Rechercher des sessions...",
+      clearSearch: "Effacer la recherche de sessions",
+      sortBy: "Trier les sessions",
+      lastUpdated: "Dernière mise à jour",
+      createdAt: "Date de création",
+      refresh: "Actualiser l’historique des sessions",
+      refreshing: "Actualisation de l’historique des sessions...",
+      empty: "Aucune session pour le moment",
+      emptySearch: "Aucune session ne correspond à la recherche",
+      loadFailed: "Impossible de charger l’historique des sessions",
+      searchTruncated: "D’autres sessions correspondent. Précisez votre recherche.",
+    },
     files: {
       label: "Fichiers",
       subtitle: "Fichiers de l’espace de travail",
@@ -3240,6 +3268,14 @@ export const fr: TranslationResources = {
           full: "Complet",
           collapseToolCalls: "Réduire les appels d’outils",
           collapseTurns: "Réduire les tours",
+        },
+      },
+      agentTabLayout: {
+        label: "Disposition des onglets d’agent",
+        description: "Afficher les onglets d’agent en haut du panneau ou dans une barre verticale",
+        options: {
+          horizontal: "Horizontal",
+          vertical: "Barre verticale",
         },
       },
       language: {

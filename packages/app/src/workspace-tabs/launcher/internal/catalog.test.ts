@@ -9,6 +9,7 @@ describe("getBuiltInLaunchOrder", () => {
       "changes",
       "diff",
       "files",
+      "history",
       "browser",
       "pullRequest",
     ]);
@@ -20,6 +21,7 @@ describe("getBuiltInLaunchOrder", () => {
       "terminal",
       "diff",
       "files",
+      "history",
       "agent",
       "browser",
       "pullRequest",

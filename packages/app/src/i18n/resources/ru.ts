@@ -895,6 +895,18 @@ export const ru: TranslationResources = {
         terminalProfilesMenu: "Профили терминала",
         editTerminalProfiles: "Изменить профили",
       },
+      search: {
+        open: "Поиск агентов",
+        placeholder: "Поиск агентов",
+        clear: "Очистить поиск агентов",
+        empty: "Агенты не найдены",
+        archived: "В архиве",
+        hint: "↑↓ навигация · Enter открыть · Esc закрыть",
+        close: "Закрыть поиск агентов",
+      },
+      agentRail: {
+        label: "Агенты",
+      },
       explorerSidebar: {
         open: "Открыть боковую панель",
         close: "Закрыть боковую панель",
@@ -2649,6 +2661,22 @@ export const ru: TranslationResources = {
         reloadMessage: "Локальные изменения будут потеряны.",
       },
     },
+    agentHistory: {
+      label: "История сеансов",
+      subtitle: "Сеансы агентов рабочего пространства",
+      tooltip: "Просмотр истории сеансов рабочего пространства",
+      searchPlaceholder: "Поиск сеансов...",
+      clearSearch: "Очистить поиск сеансов",
+      sortBy: "Сортировка сеансов",
+      lastUpdated: "Последнее обновление",
+      createdAt: "Дата создания",
+      refresh: "Обновить историю сеансов",
+      refreshing: "Обновление истории сеансов...",
+      empty: "Сеансов пока нет",
+      emptySearch: "Нет сеансов, соответствующих поиску",
+      loadFailed: "Не удалось загрузить историю сеансов",
+      searchTruncated: "Есть ещё подходящие сеансы. Уточните поиск.",
+    },
     files: {
       label: "Файлы",
       subtitle: "Файлы рабочего пространства",
@@ -3212,6 +3240,14 @@ export const ru: TranslationResources = {
           full: "Полностью",
           collapseToolCalls: "Сворачивать вызовы инструментов",
           collapseTurns: "Сворачивать ходы",
+        },
+      },
+      agentTabLayout: {
+        label: "Раскладка вкладок агентов",
+        description: "Показывать вкладки агентов сверху панели или в вертикальной панели",
+        options: {
+          horizontal: "Горизонтально",
+          vertical: "Вертикальная панель",
         },
       },
       language: {

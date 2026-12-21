@@ -56,6 +56,8 @@ export interface SearchFieldProps {
   onSubmitEditing?: () => void;
   /** After the text and the clear button, such as a loading indicator. */
   trailing?: ReactNode;
+  /** Extra key handling, e.g. moving through a result list with the arrow keys. */
+  onKeyPress?: (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => void;
   role?: TextInputProps["role"];
   "aria-activedescendant"?: string;
   "aria-controls"?: string;
@@ -83,6 +85,7 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
       autoFocus,
       onSubmitEditing,
       trailing,
+      onKeyPress,
       role,
       "aria-activedescendant": ariaActiveDescendant,
       "aria-controls": ariaControls,
@@ -107,9 +110,10 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
     }, [onChangeText]);
     const handleKeyPress = useCallback(
       (event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
-        if (event.nativeEvent.key === "Escape") handleClear();
+        onKeyPress?.(event);
+        if (clearOnEscape && event.nativeEvent.key === "Escape") handleClear();
       },
-      [handleClear],
+      [clearOnEscape, handleClear, onKeyPress],
     );
     // The input owns its text, so an owner emptying `value` has to empty it too.
     useEffect(() => {
@@ -172,7 +176,7 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
         autoFocus={autoFocus}
         onSubmitEditing={onSubmitEditing}
         trailing={trailingContent}
-        onKeyPress={clearOnEscape ? handleKeyPress : undefined}
+        onKeyPress={clearOnEscape || onKeyPress ? handleKeyPress : undefined}
         role={role}
         aria-activedescendant={ariaActiveDescendant}
         aria-controls={ariaControls}

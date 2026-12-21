@@ -56,6 +56,11 @@ export type PullRequestOpenLocation = "main" | "side" | "explorer";
 export type SidebarWorkspaceTrailing = "diff" | "timestamp" | "none";
 /** How much of an agent's work the chat shows between the user's message and the reply. */
 export type ChatDisplay = "full" | "collapseToolCalls" | "collapseTurns";
+/** Where agent tabs live: the pane's top tab strip, or a vertical rail beside its content. */
+export type AgentTabLayout = "horizontal" | "vertical";
+export const DEFAULT_AGENT_RAIL_WIDTH = 180;
+export const MIN_AGENT_RAIL_WIDTH = 140;
+export const MAX_AGENT_RAIL_WIDTH = 480;
 
 const ThemePreferenceSchema = z.enum([
   ...THEME_OPTIONS.map((option) => option.name),
@@ -126,6 +131,9 @@ export interface AppSettings {
   autoExpandReasoning: boolean;
   chatDisplay: ChatDisplay;
   chatOutlineEnabled: boolean;
+  agentTabLayout: AgentTabLayout;
+  /** Width in points of the vertical agent rail, dragged by its divider. */
+  agentRailWidth: number;
   vimKeybindings: boolean;
   sendShortcut: SendShortcut;
   filePanelAssociations: Record<string, string>;
@@ -186,6 +194,8 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   autoExpandReasoning: false,
   chatDisplay: "collapseTurns",
   chatOutlineEnabled: true,
+  agentTabLayout: "horizontal",
+  agentRailWidth: DEFAULT_AGENT_RAIL_WIDTH,
   vimKeybindings: false,
   sendShortcut: "enter",
   filePanelAssociations: {},
@@ -298,6 +308,12 @@ const StoredAppSettingsSchema = z
     // COMPAT(compactToolCalls): migrated in v0.1.105, remove after 2027-01-12.
     compactToolCalls: z.boolean().optional().catch(undefined),
     chatOutlineEnabled: z.boolean().catch(true),
+    agentTabLayout: z.enum(["horizontal", "vertical"]).catch("horizontal"),
+    agentRailWidth: z
+      .number()
+      .min(MIN_AGENT_RAIL_WIDTH)
+      .max(MAX_AGENT_RAIL_WIDTH)
+      .catch(DEFAULT_AGENT_RAIL_WIDTH),
     vimKeybindings: z.boolean().catch(false),
     sendShortcut: z.enum(["enter", "mod-enter"]).catch("enter"),
     filePanelAssociations: z.record(z.string(), z.string()).catch({}),

@@ -893,6 +893,18 @@ export const ar: TranslationResources = {
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
       },
+      search: {
+        open: "بحث عن الوكلاء",
+        placeholder: "بحث عن الوكلاء",
+        clear: "مسح بحث الوكلاء",
+        empty: "لم يتم العثور على وكلاء",
+        archived: "مؤرشف",
+        hint: "↑↓ للتنقل · Enter للفتح · Esc للإغلاق",
+        close: "إغلاق بحث الوكلاء",
+      },
+      agentRail: {
+        label: "الوكلاء",
+      },
       explorerSidebar: {
         open: "افتح اللوحة الجانبية",
         close: "إغلاق اللوحة الجانبية",
@@ -2620,6 +2632,22 @@ export const ar: TranslationResources = {
         reloadMessage: "ستفقد تغييراتك المحلية.",
       },
     },
+    agentHistory: {
+      label: "سجل الجلسات",
+      subtitle: "جلسات الوكلاء في مساحة العمل",
+      tooltip: "تصفح سجل جلسات مساحة العمل",
+      searchPlaceholder: "البحث في الجلسات...",
+      clearSearch: "مسح البحث في الجلسات",
+      sortBy: "ترتيب الجلسات",
+      lastUpdated: "آخر تحديث",
+      createdAt: "تاريخ الإنشاء",
+      refresh: "تحديث سجل الجلسات",
+      refreshing: "جارٍ تحديث سجل الجلسات...",
+      empty: "لا توجد جلسات بعد",
+      emptySearch: "لا توجد جلسات تطابق البحث",
+      loadFailed: "تعذر تحميل سجل الجلسات",
+      searchTruncated: "توجد جلسات مطابقة أخرى. قم بتضييق نطاق البحث.",
+    },
     files: {
       label: "الملفات",
       subtitle: "ملفات مساحة العمل",
@@ -3171,6 +3199,14 @@ export const ar: TranslationResources = {
           full: "كامل",
           collapseToolCalls: "طيّ استدعاءات الأدوات",
           collapseTurns: "طيّ الأدوار",
+        },
+      },
+      agentTabLayout: {
+        label: "تخطيط تبويبات الوكيل",
+        description: "عرض تبويبات الوكيل أعلى اللوحة أو في شريط عمودي",
+        options: {
+          horizontal: "أفقي",
+          vertical: "شريط عمودي",
         },
       },
       language: {

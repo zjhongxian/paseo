@@ -207,6 +207,16 @@ const manifests = {
       toParams: () => ({}),
     }),
   },
+  agent_history: {
+    kind: "agent_history",
+    supportedHosts: ["explorer"],
+    showCloseButton: true,
+    singleton: true,
+    oneTabPerInstance: true,
+    compactSheet: null,
+    resourceKey: () => "agent_history",
+    public: null,
+  },
   files: {
     kind: "files",
     supportedHosts: ["explorer"],

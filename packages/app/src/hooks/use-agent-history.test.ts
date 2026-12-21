@@ -73,6 +73,7 @@ function historyEntry(input: {
   id: string;
   cwd: string;
   updatedAt: string;
+  createdAt?: string;
   title?: string | null;
   archivedAt?: string | null;
   searchScore?: number;
@@ -82,7 +83,7 @@ function historyEntry(input: {
       id: input.id,
       provider: "codex",
       status: "closed",
-      createdAt: input.updatedAt,
+      createdAt: input.createdAt ?? input.updatedAt,
       updatedAt: input.updatedAt,
       lastUserMessageAt: null,
       lastError: undefined,
@@ -166,6 +167,55 @@ describe("fetchAgentHistoryPage", () => {
       prevCursor: null,
       hasMore: true,
     });
+  });
+
+  it("filters workspace root sessions and merges pages by creation time when requested", async () => {
+    const serverAClient = createClient([
+      historyPayload({
+        entries: [
+          historyEntry({
+            id: "recently-updated",
+            cwd: "/repo/a",
+            createdAt: "2026-04-01T10:00:00.000Z",
+            updatedAt: "2026-04-09T10:00:00.000Z",
+          }),
+        ],
+      }),
+    ]);
+    const serverBClient = createClient([
+      historyPayload({
+        entries: [
+          historyEntry({
+            id: "recently-created",
+            cwd: "/repo/b",
+            createdAt: "2026-04-02T10:00:00.000Z",
+            updatedAt: "2026-04-03T10:00:00.000Z",
+          }),
+        ],
+      }),
+    ]);
+
+    const page = await fetchAgentHistoryBatch({
+      hosts: [
+        { serverId: "server-a", serverLabel: "MacBook", client: serverAClient },
+        { serverId: "server-b", serverLabel: "Linux box", client: serverBClient },
+      ] satisfies AgentHistoryHost[],
+      cursorByServerId: null,
+      workspaceId: "workspace-1",
+      excludeSubagents: true,
+      sort: "created_at",
+    });
+
+    expect(serverAClient.calls[0]).toEqual({
+      filter: {
+        workspaceId: "workspace-1",
+        includeArchived: true,
+        excludeSubagents: true,
+      },
+      sort: [{ key: "created_at", direction: "desc" }],
+      page: { limit: 200 },
+    } satisfies FetchAgentHistoryOptions);
+    expect(page.agents.map((agent) => agent.id)).toEqual(["recently-created", "recently-updated"]);
   });
 
   it("passes the cursor when fetching subsequent pages", async () => {

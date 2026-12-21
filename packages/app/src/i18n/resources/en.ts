@@ -884,6 +884,18 @@ export const en = {
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
       },
+      search: {
+        open: "Search agents",
+        placeholder: "Search agents",
+        clear: "Clear agent search",
+        empty: "No agents found",
+        archived: "Archived",
+        hint: "↑↓ to navigate · Enter to open · Esc to close",
+        close: "Close agent search",
+      },
+      agentRail: {
+        label: "Agents",
+      },
       explorerSidebar: {
         open: "Open Explorer sidebar",
         close: "Close Explorer sidebar",
@@ -2628,6 +2640,22 @@ export const en = {
         reloadMessage: "Your local changes will be lost.",
       },
     },
+    agentHistory: {
+      label: "Session history",
+      subtitle: "Workspace agent sessions",
+      tooltip: "Browse workspace session history",
+      searchPlaceholder: "Search sessions...",
+      clearSearch: "Clear session search",
+      sortBy: "Sort sessions",
+      lastUpdated: "Last updated",
+      createdAt: "Created",
+      refresh: "Refresh session history",
+      refreshing: "Refreshing session history...",
+      empty: "No sessions yet",
+      emptySearch: "No sessions match your search",
+      loadFailed: "Could not load session history",
+      searchTruncated: "More sessions match. Narrow your search.",
+    },
     files: {
       label: "Files",
       subtitle: "Workspace files",
@@ -3272,6 +3300,14 @@ export const en = {
           full: "Full",
           collapseToolCalls: "Collapse tool calls",
           collapseTurns: "Collapse turns",
+        },
+      },
+      agentTabLayout: {
+        label: "Agent tab layout",
+        description: "Show agent tabs along the top of the pane or in a vertical rail",
+        options: {
+          horizontal: "Horizontal",
+          vertical: "Vertical rail",
         },
       },
       language: {

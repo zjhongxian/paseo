@@ -892,6 +892,18 @@ export const ja: TranslationResources = {
         terminalProfilesMenu: "ターミナルプロファイル",
         editTerminalProfiles: "プロファイルを編集",
       },
+      search: {
+        open: "エージェントを検索",
+        placeholder: "エージェントを検索",
+        clear: "エージェント検索をクリア",
+        empty: "エージェントが見つかりません",
+        archived: "アーカイブ済み",
+        hint: "↑↓ で移動 · Enter で開く · Esc で閉じる",
+        close: "エージェント検索を閉じる",
+      },
+      agentRail: {
+        label: "エージェント",
+      },
       explorerSidebar: {
         open: "サイドパネルを開く",
         close: "サイドパネルを閉じる",
@@ -2623,6 +2635,22 @@ export const ja: TranslationResources = {
         reloadMessage: "ローカルの変更は失われます。",
       },
     },
+    agentHistory: {
+      label: "セッション履歴",
+      subtitle: "ワークスペースのエージェントセッション",
+      tooltip: "ワークスペースのセッション履歴を参照",
+      searchPlaceholder: "セッションを検索...",
+      clearSearch: "セッション検索をクリア",
+      sortBy: "セッションの並び順",
+      lastUpdated: "最終更新",
+      createdAt: "作成日時",
+      refresh: "セッション履歴を更新",
+      refreshing: "セッション履歴を更新中...",
+      empty: "セッションはまだありません",
+      emptySearch: "検索に一致するセッションはありません",
+      loadFailed: "セッション履歴を読み込めませんでした",
+      searchTruncated: "一致するセッションがさらにあります。検索条件を絞り込んでください",
+    },
     files: {
       label: "ファイル",
       subtitle: "ワークスペースのファイル",
@@ -3140,6 +3168,14 @@ export const ja: TranslationResources = {
           full: "すべて",
           collapseToolCalls: "ツール呼び出しを折りたたむ",
           collapseTurns: "ターンを折りたたむ",
+        },
+      },
+      agentTabLayout: {
+        label: "エージェントタブのレイアウト",
+        description: "エージェントタブをペイン上部または縦型レールに表示します",
+        options: {
+          horizontal: "横並び",
+          vertical: "縦型レール",
         },
       },
       language: {

@@ -1355,14 +1355,14 @@ function restoreEmptyPanesInNode(
   explorerSidebarPaneId: string | null,
 ): SplitNodeInternal {
   if (node.kind === "pane") {
-    return node.pane.tabs.length > 0
-      ? node
+    if (node.pane.tabs.length > 0) {
+      return node;
+    }
+    return node.pane.id === explorerSidebarPaneId
+      ? createDefaultExplorerSidebarPane({ id: node.pane.id, hidden: node.pane.hidden })
       : createPaneNode({
           id: node.pane.id,
-          tabs:
-            node.pane.id === explorerSidebarPaneId
-              ? createDefaultExplorerSidebarTabs()
-              : [createNewWorkspaceTab()],
+          tabs: [createNewWorkspaceTab()],
           hidden: node.pane.hidden,
         });
   }
@@ -1454,14 +1454,24 @@ export function createDefaultLayout(): WorkspaceLayout {
   };
 }
 
-function createDefaultExplorerSidebarTabs(): WorkspaceTab[] {
+/** History is the first Explorer tab and the one a new workspace shows. */
+const DEFAULT_EXPLORER_SIDEBAR_FOCUSED_TAB_ID = buildDeterministicWorkspaceTabId({
+  kind: "agent_history",
+});
+
+function createDefaultExplorerSidebarPane(input: { id: string; hidden?: boolean }) {
   const createdAt = Date.now();
-  const targets = [{ kind: "files" }, { kind: "changes_tree" }] as const;
-  return targets.map((target) => ({
-    tabId: buildDeterministicWorkspaceTabId(target),
-    target,
-    createdAt,
-  }));
+  const targets = [{ kind: "agent_history" }, { kind: "files" }, { kind: "changes_tree" }] as const;
+  return createPaneNode({
+    id: input.id,
+    tabs: targets.map((target) => ({
+      tabId: buildDeterministicWorkspaceTabId(target),
+      target,
+      createdAt,
+    })),
+    focusedTabId: DEFAULT_EXPLORER_SIDEBAR_FOCUSED_TAB_ID,
+    hidden: input.hidden,
+  });
 }
 
 /** The desktop companion pane exists before it is first shown. */
@@ -1472,11 +1482,7 @@ export function createWorkspaceLayoutWithExplorerSidebar(): WorkspaceLayout {
       direction: "horizontal",
       children: [
         createPaneNode({ id: DEFAULT_PANE_ID, tabs: [createNewWorkspaceTab()] }),
-        createPaneNode({
-          id: EXPLORER_SIDEBAR_PANE_ID,
-          tabs: createDefaultExplorerSidebarTabs(),
-          hidden: true,
-        }),
+        createDefaultExplorerSidebarPane({ id: EXPLORER_SIDEBAR_PANE_ID, hidden: true }),
       ],
       sizes: [0.78, 0.22],
     }),

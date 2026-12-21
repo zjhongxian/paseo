@@ -890,6 +890,18 @@ export const ptBR: TranslationResources = {
         terminalProfilesMenu: "Perfis de terminal",
         editTerminalProfiles: "Editar perfis",
       },
+      search: {
+        open: "Pesquisar agentes",
+        placeholder: "Pesquisar agentes",
+        clear: "Limpar pesquisa de agentes",
+        empty: "Nenhum agente encontrado",
+        archived: "Arquivado",
+        hint: "↑↓ para navegar · Enter para abrir · Esc para fechar",
+        close: "Fechar pesquisa de agentes",
+      },
+      agentRail: {
+        label: "Agentes",
+      },
       explorerSidebar: {
         open: "Abrir painel lateral",
         close: "Fechar painel lateral",
@@ -2639,6 +2651,22 @@ export const ptBR: TranslationResources = {
         reloadMessage: "Suas alterações locais serão perdidas.",
       },
     },
+    agentHistory: {
+      label: "Histórico de sessões",
+      subtitle: "Sessões de agentes do espaço de trabalho",
+      tooltip: "Explorar o histórico de sessões do espaço de trabalho",
+      searchPlaceholder: "Pesquisar sessões...",
+      clearSearch: "Limpar pesquisa de sessões",
+      sortBy: "Ordenar sessões",
+      lastUpdated: "Última atualização",
+      createdAt: "Data de criação",
+      refresh: "Atualizar histórico de sessões",
+      refreshing: "Atualizando histórico de sessões...",
+      empty: "Ainda não há sessões",
+      emptySearch: "Nenhuma sessão corresponde à pesquisa",
+      loadFailed: "Não foi possível carregar o histórico de sessões",
+      searchTruncated: "Há mais sessões correspondentes. Restrinja a pesquisa.",
+    },
     files: {
       label: "Arquivos",
       subtitle: "Arquivos do espaço de trabalho",
@@ -3161,6 +3189,14 @@ export const ptBR: TranslationResources = {
           full: "Completo",
           collapseToolCalls: "Recolher chamadas de ferramentas",
           collapseTurns: "Recolher turnos",
+        },
+      },
+      agentTabLayout: {
+        label: "Layout das abas de agentes",
+        description: "Mostrar as abas de agentes no topo do painel ou em uma barra vertical",
+        options: {
+          horizontal: "Horizontal",
+          vertical: "Barra vertical",
         },
       },
       language: {

@@ -4,7 +4,9 @@ import type { StateStorage } from "zustand/middleware";
 import {
   createWorkspaceLayoutStore,
   collectAllTabs,
+  findPaneById,
   selectExplorerSidebarPaneId,
+  selectIsExplorerSidebarVisible,
 } from "./workspace-layout-store";
 import { deriveWorkspacePaneState } from "../screens/workspace/workspace-pane-state";
 import { selectVisibleAgentIds } from "../screens/workspace/visible-agent-ids";
@@ -57,6 +59,42 @@ it("skips unchanged reconciliations and immediately saves real layout changes", 
   expect(restored.getState().layoutByWorkspace[workspaceKey]).toEqual(
     store.getState().layoutByWorkspace[workspaceKey],
   );
+});
+
+it("restores an open Explorer sidebar with agent history selected", async () => {
+  const values = new Map<string, string>();
+  const storage: StateStorage = {
+    getItem: (name) => values.get(name) ?? null,
+    setItem: (name, value) => {
+      values.set(name, value);
+    },
+    removeItem: (name) => {
+      values.delete(name);
+    },
+  };
+  const workspaceKey = "server:workspace";
+  const saved = createWorkspaceLayoutStore(undefined, storage);
+  await saved.persist.rehydrate();
+  saved.getState().setLayoutMode("single-pane");
+  const explorerPaneId = saved.getState().showExplorerSidebar(workspaceKey);
+  expect(explorerPaneId).toBeTruthy();
+  saved.getState().openTab({
+    workspaceKey,
+    target: { kind: "agent_history" },
+    intent: "reveal",
+    placement: { mode: "pane", paneId: explorerPaneId! },
+  });
+  expect(values.has("workspace-layout-state")).toBe(true);
+
+  const restored = createWorkspaceLayoutStore(undefined, storage);
+  await restored.persist.rehydrate();
+
+  const layout = restored.getState().layoutByWorkspace[workspaceKey];
+  expect(selectIsExplorerSidebarVisible(restored.getState(), workspaceKey)).toBe(true);
+  expect(findPaneById(layout.root, explorerPaneId!)?.focusedTabId).toBe("agent_history");
+  expect(collectAllTabs(layout.root).map((tab) => tab.target)).toContainEqual({
+    kind: "agent_history",
+  });
 });
 
 it("hydrates a saved preview collision and persists the repaired identities", async () => {

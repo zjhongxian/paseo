@@ -68,7 +68,7 @@ node assets/brand/build.mjs
 
 ## App icons
 
-`build-app-icons.mjs` renders every desktop and mobile app icon from `marks/paseo-white.svg`: the white butterfly on a black tile, and a blueprint tile for desktop development builds. Regenerate them after changing the butterfly:
+`build-app-icons.mjs` renders every desktop and mobile app icon from `marks/paseo-white.svg`: the white butterfly on a black tile, and a blueprint tile for desktop development builds (`icon-dev.png` for dev runs, `icon-dev.ico` for the exe from `npm run build:desktop:debug`). Regenerate them after changing the butterfly:
 
 ```sh
 node assets/brand/build-app-icons.mjs

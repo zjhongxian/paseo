@@ -892,6 +892,18 @@ export const es: TranslationResources = {
         terminalProfilesMenu: "Terminal profiles",
         editTerminalProfiles: "Edit profiles",
       },
+      search: {
+        open: "Buscar agentes",
+        placeholder: "Buscar agentes",
+        clear: "Borrar búsqueda de agentes",
+        empty: "No se encontraron agentes",
+        archived: "Archivado",
+        hint: "↑↓ para navegar · Enter para abrir · Esc para cerrar",
+        close: "Cerrar búsqueda de agentes",
+      },
+      agentRail: {
+        label: "Agentes",
+      },
       explorerSidebar: {
         open: "Abrir panel lateral",
         close: "Cerrar panel lateral",
@@ -2657,6 +2669,22 @@ export const es: TranslationResources = {
         reloadMessage: "Se perderán tus cambios locales.",
       },
     },
+    agentHistory: {
+      label: "Historial de sesiones",
+      subtitle: "Sesiones de agentes del espacio de trabajo",
+      tooltip: "Explorar el historial de sesiones del espacio de trabajo",
+      searchPlaceholder: "Buscar sesiones...",
+      clearSearch: "Borrar búsqueda de sesiones",
+      sortBy: "Ordenar sesiones",
+      lastUpdated: "Última actualización",
+      createdAt: "Fecha de creación",
+      refresh: "Actualizar historial de sesiones",
+      refreshing: "Actualizando historial de sesiones...",
+      empty: "Aún no hay sesiones",
+      emptySearch: "Ninguna sesión coincide con la búsqueda",
+      loadFailed: "No se pudo cargar el historial de sesiones",
+      searchTruncated: "Hay más sesiones coincidentes. Refina la búsqueda.",
+    },
     files: {
       label: "Archivos",
       subtitle: "Archivos del espacio de trabajo",
@@ -3179,6 +3207,15 @@ export const es: TranslationResources = {
           full: "Completo",
           collapseToolCalls: "Contraer llamadas a herramientas",
           collapseTurns: "Contraer turnos",
+        },
+      },
+      agentTabLayout: {
+        label: "Diseño de pestañas de agentes",
+        description:
+          "Mostrar las pestañas de agentes en la parte superior del panel o en una barra vertical",
+        options: {
+          horizontal: "Horizontal",
+          vertical: "Barra vertical",
         },
       },
       language: {
