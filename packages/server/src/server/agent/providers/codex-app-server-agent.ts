@@ -616,14 +616,6 @@ function mergeCodexConfiguredDefaults(
   };
 }
 
-function codexMicrosoftStorePackageRoot(): string | null {
-  const localAppData = process.env.LOCALAPPDATA;
-  if (!localAppData) {
-    return null;
-  }
-  return path.join(localAppData, "Packages");
-}
-
 export function codexMicrosoftStoreBinaryCandidates(
   packageRoot: string,
   entries: Dirent[],
@@ -645,15 +637,38 @@ export function codexMicrosoftStoreBinaryCandidates(
     .sort();
 }
 
+async function codexCachedBinaryCandidates(binDirs: string[]): Promise<string[]> {
+  const candidates = await Promise.all(
+    binDirs.map(async (binDir) => {
+      const entries = await fs.readdir(binDir, { withFileTypes: true }).catch(() => []);
+      return [
+        path.join(binDir, "codex.exe"),
+        ...entries
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => path.join(binDir, entry.name, "codex.exe")),
+      ];
+    }),
+  );
+  return candidates.flat().sort();
+}
+
 export async function findCodexMicrosoftStoreBinary(probe = true): Promise<string | null> {
   if (process.platform !== "win32") {
     return null;
   }
 
-  const packageRoot = codexMicrosoftStorePackageRoot();
-  if (packageRoot) {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (localAppData) {
+    const packageRoot = path.join(localAppData, "Packages");
     const entries = await fs.readdir(packageRoot, { withFileTypes: true }).catch(() => []);
-    for (const candidate of codexMicrosoftStoreBinaryCandidates(packageRoot, entries)) {
+    // Codex Desktop versions its externally executable CLI cache by content hash.
+    const binDirs = [
+      path.join(localAppData, "OpenAI", "Codex", "bin"),
+      ...codexMicrosoftStoreBinaryCandidates(packageRoot, entries).map((candidate) =>
+        path.dirname(candidate),
+      ),
+    ];
+    for (const candidate of await codexCachedBinaryCandidates(binDirs)) {
       if (probe ? await probeExecutable(candidate) : await findExecutable(candidate, { probe })) {
         return candidate;
       }

@@ -72,56 +72,63 @@ describe("default provider availability", () => {
     await expect(client.isAvailable()).resolves.toBe(false);
   });
 
-  test.each(["cache", "bundle"])("Codex finds the Store %s outside PATH", async (source) => {
-    const originalPlatform = process.platform;
-    const originalLocalAppData = process.env.LOCALAPPDATA;
-    const root = makeTempDir("provider-availability-codex-store-");
-    const emptyPathDir = join(root, "empty-path");
-    const bundle = join(root, "Windows Apps", "OpenAI.Codex_1");
-    if (source === "bundle") vi.mocked(codexStoreInstallLocation).mockResolvedValueOnce(bundle);
-    const codexBinDir =
-      source === "bundle"
-        ? join(bundle, "app", "resources")
-        : join(
-            root,
-            "Packages",
-            "OpenAI.Codex_abc123",
-            "LocalCache",
-            "Local",
-            "OpenAI",
-            "Codex",
-            "bin",
-          );
-    const codexExe = join(codexBinDir, "codex.exe");
-    mkdirSync(emptyPathDir, { recursive: true });
-    mkdirSync(codexBinDir, { recursive: true });
-    copyFileSync(process.execPath, codexExe);
-    Object.defineProperty(process, "platform", {
-      value: "win32",
-      writable: true,
-    });
-    process.env.LOCALAPPDATA = root;
-    isolatePathTo(emptyPathDir);
-    process.env.PATHEXT = ".EXE";
-
-    try {
-      const client = new CodexAppServerAgentClient(createTestLogger());
-
-      await expect(findDefaultCodexBinary()).resolves.toBe(codexExe);
+  test.each(["cache", "local-versioned-cache", "bundle"])(
+    "Codex finds the Store %s outside PATH",
+    async (source) => {
+      const originalPlatform = process.platform;
+      const originalLocalAppData = process.env.LOCALAPPDATA;
+      const root = makeTempDir("provider-availability-codex-store-");
+      const emptyPathDir = join(root, "empty-path");
+      const bundle = join(root, "Windows Apps", "OpenAI.Codex_1");
       if (source === "bundle") vi.mocked(codexStoreInstallLocation).mockResolvedValueOnce(bundle);
-      await expect(client.isAvailable()).resolves.toBe(true);
-    } finally {
+      let codexBinDir: string;
+      if (source === "bundle") {
+        codexBinDir = join(bundle, "app", "resources");
+      } else if (source === "local-versioned-cache") {
+        codexBinDir = join(root, "OpenAI", "Codex", "bin", "d4f3af0af09861c7");
+      } else {
+        codexBinDir = join(
+          root,
+          "Packages",
+          "OpenAI.Codex_abc123",
+          "LocalCache",
+          "Local",
+          "OpenAI",
+          "Codex",
+          "bin",
+        );
+      }
+      const codexExe = join(codexBinDir, "codex.exe");
+      mkdirSync(emptyPathDir, { recursive: true });
+      mkdirSync(codexBinDir, { recursive: true });
+      copyFileSync(process.execPath, codexExe);
       Object.defineProperty(process, "platform", {
-        value: originalPlatform,
+        value: "win32",
         writable: true,
       });
-      if (originalLocalAppData === undefined) {
-        delete process.env.LOCALAPPDATA;
-      } else {
-        process.env.LOCALAPPDATA = originalLocalAppData;
+      process.env.LOCALAPPDATA = root;
+      isolatePathTo(emptyPathDir);
+      process.env.PATHEXT = ".EXE";
+
+      try {
+        const client = new CodexAppServerAgentClient(createTestLogger());
+
+        await expect(findDefaultCodexBinary()).resolves.toBe(codexExe);
+        if (source === "bundle") vi.mocked(codexStoreInstallLocation).mockResolvedValueOnce(bundle);
+        await expect(client.isAvailable()).resolves.toBe(true);
+      } finally {
+        Object.defineProperty(process, "platform", {
+          value: originalPlatform,
+          writable: true,
+        });
+        if (originalLocalAppData === undefined) {
+          delete process.env.LOCALAPPDATA;
+        } else {
+          process.env.LOCALAPPDATA = originalLocalAppData;
+        }
       }
-    }
-  });
+    },
+  );
 
   test("Claude reports unavailable when the default command cannot be resolved", async () => {
     const binDir = makeTempDir("provider-availability-claude-");
