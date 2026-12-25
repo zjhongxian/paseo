@@ -178,3 +178,34 @@ test("directory, Git, and npm installs reject a reserved ID", async () => {
     await daemon.close();
   }
 }, 60_000);
+
+test("an opt-in built-in loads only while its setting is on, and follows it live", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "paseo-builtin-opt-in-"));
+  roots.push(root);
+  await fixture(root, "optional", true);
+  const daemon = await createTestPaseoDaemon({
+    daemonVersion: "0.9.2",
+    builtinPlugins: new BuiltinPluginLoader(
+      root,
+      ["optional"],
+      new Map([["optional", "features.dictation.chatgptVoice"]]),
+    ),
+  });
+  const client = new DaemonClient({ url: `ws://127.0.0.1:${daemon.port}/ws`, appVersion: "0.9.2" });
+  const running = async () => (await client.getPluginCatalog()).map(({ id }) => id);
+  const turn = (chatgptVoice: boolean) =>
+    client.patchDaemonConfig({ features: { dictation: { chatgptVoice } } });
+  try {
+    await client.connect();
+    expect(await running()).toEqual([]);
+    await turn(true);
+    await expect.poll(running, { timeout: 20_000 }).toEqual(["optional"]);
+    await turn(false);
+    await expect.poll(running, { timeout: 20_000 }).toEqual([]);
+    await turn(true);
+    await expect.poll(running, { timeout: 20_000 }).toEqual(["optional"]);
+  } finally {
+    await client.close();
+    await daemon.close();
+  }
+}, 90_000);

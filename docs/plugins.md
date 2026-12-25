@@ -133,7 +133,13 @@ one because it resolves through the repository's `node_modules`.
 The packaged-app smoke check requires every listed built-in to start without relying on
 account credentials.
 
-Built-ins run in process and remain active independently of `pluginsEnabled`. They are
+A built-in in `optInBuiltinPlugins` loads only while its daemon config field is `true`, and starts
+or stops when the field changes. Use it for a built-in with a client entry that is off by default:
+apps ask the user to approve every client bundle they receive, so an always-loaded one prompts
+people who never turned it on. `chatgpt-voice` follows `features.dictation.chatgptVoice`, set in
+Settings > Host > Voice.
+
+Built-ins run in process, independently of `pluginsEnabled`. They are
 absent from the installed plugin list and source configuration; their client bundles
 appear in the plugin catalog. Editing one in development requires a daemon restart.
 Directory, Git, and npm installs cannot use a built-in ID.

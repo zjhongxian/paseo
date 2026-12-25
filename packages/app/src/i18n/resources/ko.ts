@@ -3077,6 +3077,9 @@ export const ko: TranslationResources = {
         title: "받아쓰기",
         enabled: "받아쓰기",
         enabledHint: "입력하는 대신 메시지 상자에 말하세요",
+        chatgptVoice: "ChatGPT 실시간 받아쓰기",
+        chatgptVoiceHint:
+          "말하는 동안 글자가 나타납니다. Codex 로그인을 사용하며 비공식 API로 음성을 ChatGPT에 보냅니다",
       },
       voiceMode: {
         title: "음성 모드",

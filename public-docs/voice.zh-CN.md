@@ -123,6 +123,17 @@ Paseo 内置语音支持，既可以在 Composer 中口述输入提示词，也�
 - 语音模式 STT：`/v1/audio/transcriptions`
 - 语音模式 TTS：`/v1/audio/speech`
 
+## ChatGPT 实时听写 {#chatgpt-live-dictation}
+
+打开 **设置 → 主机 → 语音 → ChatGPT 实时听写**，说话时文字会实时出现在消息框中。此功能默认关闭，开启后会接管桌面应用和浏览器中的麦克风按钮。手机仍使用上文配置的听写。
+
+它使用守护进程所在机器上 Codex 的 ChatGPT 登录。Paseo 只读取该登录信息，不会修改。登录过期时，打开一次 Codex 即可刷新。语言取自 `features.dictation.stt.language`。
+
+首次使用时，每个应用都会询问是否允许 `chatgpt-voice` 插件。
+
+- 停止会保留文字；发送或按 Enter 会同时发送；按 Escape 会删除文字，但不会停止智能体。
+- 音频通过 OpenAI 未公开的 API 发送到 `chatgpt.com`。该接口可能随时失效，其响应显示每段录音的有效期为 30 天。
+
 ## 转录提示词 {#transcription-prompt}
 
 使用 OpenAI Provider（包括兼容服务器）时，Paseo 默认不发送转录提示词。Whisper 系列模型会将 `prompt` 视作转录上下文，指令性文本可能导致转录失真或偏移识别语种。不发送提示词并不能消除静音或背景噪声中的所有幻觉。

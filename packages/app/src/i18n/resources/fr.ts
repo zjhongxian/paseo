@@ -3123,6 +3123,9 @@ export const fr: TranslationResources = {
         title: "Dictée",
         enabled: "Dictée",
         enabledHint: "Parlez dans la zone de message au lieu de taper",
+        chatgptVoice: "Dictée en direct ChatGPT",
+        chatgptVoiceHint:
+          "Les mots s’affichent pendant que vous parlez. Utilise votre connexion Codex et envoie l’audio à ChatGPT via une API non officielle",
       },
       voiceMode: {
         title: "Mode vocal",

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 export const builtinPlugins = [
   "antigravity-provider",
+  "chatgpt-voice",
   "claude-usage-source",
   "cloudflared-tunnel",
   "codex-usage-source",
@@ -25,6 +26,14 @@ export const builtinPlugins = [
   "worktree-include",
   "zai-usage-source",
 ] as const;
+
+/**
+ * Built-ins that load only while a daemon config field is `true`. Others always run. An off
+ * built-in publishes no client bundle, so apps never ask the user to approve it.
+ */
+export const optInBuiltinPlugins: ReadonlyMap<string, string> = new Map([
+  ["chatgpt-voice", "features.dictation.chatgptVoice"],
+]);
 
 export function resolveBuiltinPluginsRoot(moduleUrl: string | URL = import.meta.url): string {
   const moduleDir = path.dirname(fileURLToPath(moduleUrl));
@@ -52,13 +61,19 @@ export class BuiltinPluginLoader {
   constructor(
     private readonly root = resolveBuiltinPluginsRoot(),
     private readonly list: readonly string[] = builtinPlugins,
+    /** Plugin ID to the config field that turns it on. */
+    readonly optIn: ReadonlyMap<string, string> = optInBuiltinPlugins,
   ) {
     this.ids = new Set(list);
   }
 
   async load(start: (plugin: BuiltinPlugin) => Promise<void>): Promise<void> {
     for (const id of this.list) {
-      await start({ id, directory: path.join(this.root, id) });
+      await start(this.get(id));
     }
+  }
+
+  get(id: string): BuiltinPlugin {
+    return { id, directory: path.join(this.root, id) };
   }
 }

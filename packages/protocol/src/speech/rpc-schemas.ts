@@ -31,7 +31,14 @@ export const SpeechTtsSettingsSchema = z.union([
 
 export const SpeechSettingsSchema = z
   .object({
-    dictation: z.object({ enabled: z.boolean(), stt: SpeechSttSettingsSchema }).passthrough(),
+    dictation: z
+      .object({
+        enabled: z.boolean(),
+        // Absent on hosts without the `chatgpt-voice` built-in plugin.
+        chatgptVoice: z.boolean().optional(),
+        stt: SpeechSttSettingsSchema,
+      })
+      .passthrough(),
     voiceMode: z
       .object({
         enabled: z.boolean(),
@@ -103,6 +110,7 @@ export const SpeechSettingsPatchSchema = z
     dictation: z
       .object({
         enabled: z.boolean().nullable().optional(),
+        chatgptVoice: z.boolean().nullable().optional(),
         stt: SpeechSttSettingsPatchSchema.optional(),
       })
       .passthrough()

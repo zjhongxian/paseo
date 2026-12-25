@@ -1,0 +1,6 @@
+{
+  "id": "chatgpt-voice",
+  "name": "ChatGPT voice",
+  "description": "Live dictation in the composer with the local Codex ChatGPT sign-in",
+  "requirements": { "paseo": ">=0.22.3" }
+}

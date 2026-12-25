@@ -287,7 +287,7 @@ export function toWireDaemonConfig(config: MutableDaemonConfig): MutableDaemonCo
   return { ...config, agentProfiles: config.agentProfiles.map(withLegacyProfileFeatureValues) };
 }
 
-function getValueAtPath(config: MutableDaemonConfig, path: string): unknown {
+export function getValueAtPath(config: MutableDaemonConfig, path: string): unknown {
   return path
     .split(".")
     .reduce<unknown>((value, segment) => (isRecord(value) ? value[segment] : undefined), config);

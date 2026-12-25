@@ -154,6 +154,8 @@ export const SpeechTtsConfigSchema = z.discriminatedUnion("provider", [
 const FeatureDictationSchema = z
   .object({
     enabled: z.boolean().optional(),
+    // Runs the opt-in `chatgpt-voice` built-in plugin.
+    chatgptVoice: z.boolean().optional(),
     stt: SpeechSttConfigSchema.optional(),
   })
   .strict();

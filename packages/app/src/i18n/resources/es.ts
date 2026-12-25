@@ -3062,6 +3062,9 @@ export const es: TranslationResources = {
         title: "Dictado",
         enabled: "Dictado",
         enabledHint: "Habla en el cuadro de mensaje en lugar de escribir",
+        chatgptVoice: "Dictado en vivo de ChatGPT",
+        chatgptVoiceHint:
+          "Las palabras aparecen mientras hablas. Usa tu sesión de Codex y envía el audio a ChatGPT mediante una API no oficial",
       },
       voiceMode: {
         title: "Modo de voz",

@@ -3160,6 +3160,9 @@ export const en = {
         title: "Dictation",
         enabled: "Dictation",
         enabledHint: "Speak into the message box instead of typing",
+        chatgptVoice: "ChatGPT live dictation",
+        chatgptVoiceHint:
+          "Words appear as you speak. Uses your Codex sign-in and sends audio to ChatGPT through an unofficial API",
       },
       voiceMode: {
         title: "Voice mode",

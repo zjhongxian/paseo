@@ -3045,6 +3045,9 @@ export const ptBR: TranslationResources = {
         title: "Ditado",
         enabled: "Ditado",
         enabledHint: "Fale na caixa de mensagem em vez de digitar",
+        chatgptVoice: "Ditado ao vivo do ChatGPT",
+        chatgptVoiceHint:
+          "As palavras aparecem enquanto você fala. Usa seu login do Codex e envia o áudio ao ChatGPT por uma API não oficial",
       },
       voiceMode: {
         title: "Modo de voz",

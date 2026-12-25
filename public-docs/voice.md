@@ -125,6 +125,17 @@ Under the configured OpenAI `baseUrl`, Paseo calls:
 - Voice mode STT: `/v1/audio/transcriptions`
 - Voice mode TTS: `/v1/audio/speech`
 
+## ChatGPT live dictation {#chatgpt-live-dictation}
+
+Turn on **Settings → Host → Voice → ChatGPT live dictation** to see words in the message box while you speak. It is off by default and replaces the microphone button in the desktop app and browsers. Phones keep the dictation configured above.
+
+It uses the ChatGPT sign-in of Codex on the daemon machine. Paseo reads that sign-in and never changes it. When it expires, open Codex once to renew it. The language comes from `features.dictation.stt.language`.
+
+The first time, each app asks you to allow the `chatgpt-voice` plugin.
+
+- Stop keeps the text. Send, or Enter, also sends it. Escape removes it and does not stop the agent.
+- Audio goes to `chatgpt.com` through an API that OpenAI does not document. It can stop working without notice, and its replies list a 30 day lifetime for each recording.
+
 ## Transcription prompt
 
 With the OpenAI provider (including compatible servers), Paseo sends no transcription prompt by default. Whisper-family models treat `prompt` as transcript context, so instruction text can distort output or bias the detected language. Omitting it does not prevent every hallucination on silence or background noise.

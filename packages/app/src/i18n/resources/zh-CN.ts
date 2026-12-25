@@ -3021,6 +3021,8 @@ export const zhCN: TranslationResources = {
         title: "听写",
         enabled: "听写",
         enabledHint: "对着消息框说话，无需打字",
+        chatgptVoice: "ChatGPT 实时听写",
+        chatgptVoiceHint: "边说边出字。使用你的 Codex 登录，通过非官方接口将语音发送到 ChatGPT",
       },
       voiceMode: {
         title: "语音模式",

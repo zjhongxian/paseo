@@ -19,7 +19,7 @@ import {
 import { parsePluginSourceReference } from "@getpaseo/protocol/plugin-source-reference";
 import { assertPluginCompatibility } from "@getpaseo/protocol/plugin-requirements";
 import { BUILTIN_PROVIDER_IDS } from "@getpaseo/protocol/provider-manifest";
-import type { DaemonConfigStore } from "../daemon-config-store.js";
+import { getValueAtPath, type DaemonConfigStore } from "../daemon-config-store.js";
 import { type ManagedPluginCandidate, ManagedPluginSources } from "./managed-source.js";
 import { readPluginManifest } from "./manifest.js";
 import { expandTilde } from "../../utils/path.js";
@@ -356,14 +356,7 @@ export class PluginService {
       throw new Error(message);
     }
     await this.builtinPlugins.load(async (plugin) => {
-      try {
-        await this.runtime.startBuiltinPlugin?.(plugin);
-        await this.publishProviderRegistrations(plugin.id, plugin.directory);
-        this.publishUsageSources(plugin.id);
-        this.publishTunnelProviders(plugin.id);
-      } catch (error) {
-        this.logger.error({ err: error, pluginId: plugin.id }, "Failed to start built-in plugin");
-      }
+      if (this.isBuiltinTurnedOn(plugin.id)) await this.startBuiltin(plugin);
     });
     if (config.pluginsEnabled === true) {
       let earlierPublished: Promise<unknown> = Promise.resolve();
@@ -406,6 +399,37 @@ export class PluginService {
     this.configStore.onFieldChange("providers", () => {
       this.usageSources.invalidateDiscovery();
     });
+    for (const [pluginId, field] of this.builtinPlugins.optIn) {
+      if (!this.builtinPluginIds.has(pluginId)) continue;
+      this.configStore.onFieldChange(field, () => {
+        void this.enqueue(() => this.syncOptInBuiltin(pluginId));
+      });
+    }
+  }
+
+  private isBuiltinTurnedOn(pluginId: string): boolean {
+    const field = this.builtinPlugins.optIn.get(pluginId);
+    return field === undefined || getValueAtPath(this.configStore.get(), field) === true;
+  }
+
+  private async startBuiltin(plugin: BuiltinPlugin): Promise<void> {
+    try {
+      await this.runtime.startBuiltinPlugin?.(plugin);
+      await this.publishProviderRegistrations(plugin.id, plugin.directory);
+      this.publishUsageSources(plugin.id);
+      this.publishTunnelProviders(plugin.id);
+    } catch (error) {
+      this.logger.error({ err: error, pluginId: plugin.id }, "Failed to start built-in plugin");
+    }
+  }
+
+  /** Reads the setting when its turn comes, so quick toggles end in the last state. */
+  private async syncOptInBuiltin(pluginId: string): Promise<void> {
+    const turnedOn = this.isBuiltinTurnedOn(pluginId) && !this.stopping;
+    if (turnedOn === this.isPluginRunning(pluginId)) return;
+    if (turnedOn) await this.startBuiltin(this.builtinPlugins.get(pluginId));
+    else await this.stopPlugin(pluginId);
+    this.notify(pluginId);
   }
 
   async listPlugins(): Promise<PluginListItem[]> {

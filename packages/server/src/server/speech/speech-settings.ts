@@ -104,6 +104,7 @@ export function readSpeechSettings(persisted: PersistedConfig, env: NodeJS.Proce
     features: {
       dictation: {
         enabled: providers.dictationStt.enabled !== false,
+        chatgptVoice: dictation?.chatgptVoice === true,
         stt: readSite(
           dictation?.stt,
           providers.dictationStt.provider,

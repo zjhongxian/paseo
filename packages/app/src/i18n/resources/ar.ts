@@ -3067,6 +3067,9 @@ export const ar: TranslationResources = {
         title: "الإملاء",
         enabled: "الإملاء",
         enabledHint: "تحدّث في مربع الرسالة بدلًا من الكتابة",
+        chatgptVoice: "الإملاء المباشر من ChatGPT",
+        chatgptVoiceHint:
+          "تظهر الكلمات أثناء حديثك. يستخدم تسجيل دخولك إلى Codex ويرسل الصوت إلى ChatGPT عبر واجهة غير رسمية",
       },
       voiceMode: {
         title: "وضع الصوت",

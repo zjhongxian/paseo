@@ -13,6 +13,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Switch } from "@/components/ui/switch";
+import { isWeb } from "@/constants/platform";
 import { useToast } from "@/contexts/toast-api-context";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
 import { useHostFeature } from "@/runtime/host-features";
@@ -68,6 +69,10 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
   );
   const setDictationEnabled = useCallback(
     (enabled: boolean) => saveSwitch({ dictation: { enabled } }),
+    [saveSwitch],
+  );
+  const setChatgptVoice = useCallback(
+    (chatgptVoice: boolean) => saveSwitch({ dictation: { chatgptVoice } }),
     [saveSwitch],
   );
   const setVoiceModeEnabled = useCallback(
@@ -128,6 +133,15 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
             onChange={setDictationEnabled}
           />
           {siteRow("dictation.stt", t("settings.voice.sites.dictationStt"))}
+          {isWeb && features.dictation.chatgptVoice !== undefined ? (
+            <FeatureSwitchRow
+              label={t("settings.voice.dictation.chatgptVoice")}
+              hint={t("settings.voice.dictation.chatgptVoiceHint")}
+              envVar={undefined}
+              value={features.dictation.chatgptVoice}
+              onChange={setChatgptVoice}
+            />
+          ) : null}
         </SettingsCard>
       </SettingsSection>
       <SettingsSection

@@ -3098,6 +3098,9 @@ export const ru: TranslationResources = {
         title: "Диктовка",
         enabled: "Диктовка",
         enabledHint: "Говорите в поле сообщения вместо набора текста",
+        chatgptVoice: "Живая диктовка ChatGPT",
+        chatgptVoiceHint:
+          "Слова появляются, пока вы говорите. Использует ваш вход в Codex и отправляет звук в ChatGPT через неофициальный API",
       },
       voiceMode: {
         title: "Голосовой режим",
