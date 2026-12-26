@@ -3048,6 +3048,10 @@ export const ptBR: TranslationResources = {
         chatgptVoice: "Ditado ao vivo do ChatGPT",
         chatgptVoiceHint:
           "As palavras aparecem enquanto você fala. Usa seu login do Codex e envia o áudio ao ChatGPT por uma API não oficial",
+        appVolume: "Volume dos outros apps",
+        appVolumeHint: "Reduzido durante o ditado ao vivo neste computador e depois restaurado",
+        appVolumeUnchanged: "Sem alteração",
+        appVolumeMuted: "Mudo",
       },
       voiceMode: {
         title: "Modo de voz",

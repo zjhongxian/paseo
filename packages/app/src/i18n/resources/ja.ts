@@ -3032,6 +3032,10 @@ export const ja: TranslationResources = {
         chatgptVoice: "ChatGPT ライブ音声入力",
         chatgptVoiceHint:
           "話しながら文字が表示されます。Codex のサインインを使い、非公式 API で音声を ChatGPT に送信します",
+        appVolume: "他のアプリの音量",
+        appVolumeHint: "このコンピューターでのライブ音声入力中に下げ、終了後に元に戻します",
+        appVolumeUnchanged: "変更しない",
+        appVolumeMuted: "ミュート",
       },
       voiceMode: {
         title: "ボイスモード",

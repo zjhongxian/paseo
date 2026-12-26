@@ -11,11 +11,14 @@ import {
   SettingsSection,
 } from "@/components/settings";
 import { Alert } from "@/components/ui/alert";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Switch } from "@/components/ui/switch";
 import { isWeb } from "@/constants/platform";
 import { useToast } from "@/contexts/toast-api-context";
 import { useDaemonConfig } from "@/hooks/use-daemon-config";
+import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
 import { useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { SpeechProviderSheet } from "./speech-provider-sheet";
@@ -28,6 +31,7 @@ import {
 } from "./voice-settings";
 
 type SavePatch = (patch: SpeechSettingsPatch) => Promise<unknown>;
+const APP_VOLUMES = [100, 50, 20, 10, 0];
 const EMPTY_ENV_OVERRIDES: Record<string, string> = {};
 
 // The sheet mounts fresh for every open (docs/forms.md); `openCount` keys each mount.
@@ -46,6 +50,7 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
   const toast = useToast();
   const isConnected = useHostRuntimeIsConnected(serverId);
   const supported = useHostFeature(serverId, "speechSettings");
+  const isLocalHost = useIsLocalDaemon(serverId);
   const { config, patchConfig } = useDaemonConfig(serverId);
   const localModels = useLocalSpeechModels(serverId);
   const { refresh: refreshModels } = localModels;
@@ -73,6 +78,10 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
   );
   const setChatgptVoice = useCallback(
     (chatgptVoice: boolean) => saveSwitch({ dictation: { chatgptVoice } }),
+    [saveSwitch],
+  );
+  const setAppVolume = useCallback(
+    (chatgptVoiceAppVolume: number) => saveSwitch({ dictation: { chatgptVoiceAppVolume } }),
     [saveSwitch],
   );
   const setVoiceModeEnabled = useCallback(
@@ -140,6 +149,14 @@ export function HostVoicePage({ serverId }: { serverId: string }) {
               envVar={undefined}
               value={features.dictation.chatgptVoice}
               onChange={setChatgptVoice}
+            />
+          ) : null}
+          {isLocalHost &&
+          features.dictation.chatgptVoice &&
+          features.dictation.chatgptVoiceAppVolume !== undefined ? (
+            <AppVolumeRow
+              value={features.dictation.chatgptVoiceAppVolume}
+              onChange={setAppVolume}
             />
           ) : null}
         </SettingsCard>
@@ -213,6 +230,55 @@ function FeatureSwitchRow({
         accessibilityLabel={label}
       />
     </SettingsRow>
+  );
+}
+
+function appVolumeLabel(t: TFunction, percent: number): string {
+  if (percent === 100) return t("settings.voice.dictation.appVolumeUnchanged");
+  if (percent === 0) return t("settings.voice.dictation.appVolumeMuted");
+  return `${percent}%`;
+}
+
+function AppVolumeRow({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  const { t } = useTranslation();
+  const label = t("settings.voice.dictation.appVolume");
+  const valueLabel = appVolumeLabel(t, value);
+  return (
+    <SettingsRow label={label} hint={t("settings.voice.dictation.appVolumeHint")}>
+      <DropdownMenu>
+        <DropdownTrigger accessibilityRole="button" accessibilityLabel={`${label}: ${valueLabel}`}>
+          {valueLabel}
+        </DropdownTrigger>
+        <DropdownMenuContent side="bottom" align="end" testID="voice-app-volume-menu">
+          {APP_VOLUMES.map((percent) => (
+            <AppVolumeOption
+              key={percent}
+              percent={percent}
+              selected={percent === value}
+              onSelect={onChange}
+            />
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </SettingsRow>
+  );
+}
+
+function AppVolumeOption({
+  percent,
+  selected,
+  onSelect,
+}: {
+  percent: number;
+  selected: boolean;
+  onSelect: (percent: number) => void;
+}) {
+  const { t } = useTranslation();
+  const select = useCallback(() => onSelect(percent), [onSelect, percent]);
+  return (
+    <DropdownMenuItem selected={selected} onSelect={select}>
+      {appVolumeLabel(t, percent)}
+    </DropdownMenuItem>
   );
 }
 

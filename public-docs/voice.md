@@ -134,6 +134,7 @@ It uses the ChatGPT sign-in of Codex on the daemon machine. Paseo reads that sig
 The first time, each app asks you to allow the `chatgpt-voice` plugin.
 
 - Stop keeps the text. Send, or Enter, also sends it. Escape removes it and does not stop the agent.
+- On Windows, the desktop app lowers other apps to 20% of their volume while you dictate to the host on the same computer, then restores them. Change this with **Volume of other apps** in the same settings.
 - Audio goes to `chatgpt.com` through an API that OpenAI does not document. It can stop working without notice, and its replies list a 30 day lifetime for each recording.
 
 ## Transcription prompt

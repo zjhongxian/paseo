@@ -105,6 +105,10 @@ export function readSpeechSettings(persisted: PersistedConfig, env: NodeJS.Proce
       dictation: {
         enabled: providers.dictationStt.enabled !== false,
         chatgptVoice: dictation?.chatgptVoice === true,
+        // The plugin lowers other apps through a Windows API. Its default is the same.
+        ...(process.platform === "win32"
+          ? { chatgptVoiceAppVolume: dictation?.chatgptVoiceAppVolume ?? 20 }
+          : {}),
         stt: readSite(
           dictation?.stt,
           providers.dictationStt.provider,

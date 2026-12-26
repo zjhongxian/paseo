@@ -3070,6 +3070,10 @@ export const ar: TranslationResources = {
         chatgptVoice: "الإملاء المباشر من ChatGPT",
         chatgptVoiceHint:
           "تظهر الكلمات أثناء حديثك. يستخدم تسجيل دخولك إلى Codex ويرسل الصوت إلى ChatGPT عبر واجهة غير رسمية",
+        appVolume: "مستوى صوت التطبيقات الأخرى",
+        appVolumeHint: "يُخفض أثناء الإملاء المباشر على هذا الكمبيوتر، ثم يعود كما كان",
+        appVolumeUnchanged: "دون تغيير",
+        appVolumeMuted: "كتم",
       },
       voiceMode: {
         title: "وضع الصوت",

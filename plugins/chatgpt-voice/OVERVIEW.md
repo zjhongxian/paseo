@@ -18,6 +18,12 @@ Sign in to Codex with ChatGPT, then turn on ChatGPT live dictation in the host's
 
 It works in the desktop app and in browsers. Phones keep Paseo's own dictation, which can also use ChatGPT: set it to OpenAI with base URL `http://127.0.0.1:8788/v1` and any long random API key. The plugin reads the key back from the Paseo configuration. Set it back to Local before turning this plugin off.
 
+## Volume of other apps
+
+On Windows, the desktop app lowers other apps to 20% while you dictate to the host on the same computer, and restores them when the microphone stops. Change or turn this off in the same Voice settings. Browsers and remote hosts never change a volume.
+
+If Paseo is killed meanwhile, volumes return the next time it starts. A volume you change yourself while dictating stays.
+
 ## Data and limits
 
 - Reads the Codex sign-in file and the Paseo configuration. It never changes either file.

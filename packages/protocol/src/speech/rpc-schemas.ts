@@ -36,6 +36,8 @@ export const SpeechSettingsSchema = z
         enabled: z.boolean(),
         // Absent on hosts without the `chatgpt-voice` built-in plugin.
         chatgptVoice: z.boolean().optional(),
+        // Percent of their volume that other apps keep. Absent on hosts that cannot change it.
+        chatgptVoiceAppVolume: z.number().int().min(0).max(100).optional(),
         stt: SpeechSttSettingsSchema,
       })
       .passthrough(),
@@ -111,6 +113,7 @@ export const SpeechSettingsPatchSchema = z
       .object({
         enabled: z.boolean().nullable().optional(),
         chatgptVoice: z.boolean().nullable().optional(),
+        chatgptVoiceAppVolume: z.number().int().min(0).max(100).nullable().optional(),
         stt: SpeechSttSettingsPatchSchema.optional(),
       })
       .passthrough()

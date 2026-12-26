@@ -16,8 +16,16 @@ const sttSchema = z.object({
   language: z.string().min(1).optional(),
 });
 const configSchema = z.object({
-  features: z.object({ dictation: z.object({ stt: sttSchema }) }),
+  features: z.object({
+    dictation: z.object({
+      stt: sttSchema.optional(),
+      chatgptVoiceAppVolume: z.number().int().min(0).max(100).optional(),
+    }),
+  }),
 });
+type DictationSettings = z.infer<typeof configSchema>["features"]["dictation"];
+
+const DEFAULT_APP_VOLUME = 20;
 
 export interface ChatGptLogin {
   token: string;
@@ -53,10 +61,10 @@ export async function readChatGptLogin(
 
 async function readDictationSettings(
   paseoHome = process.env.PASEO_HOME || join(homedir(), ".paseo"),
-): Promise<z.infer<typeof sttSchema>> {
+): Promise<DictationSettings> {
   try {
     const config = JSON.parse(await readFile(join(paseoHome, "config.json"), "utf8"));
-    return configSchema.parse(config).features.dictation.stt;
+    return configSchema.parse(config).features.dictation;
   } catch {
     return {}; // Dictation was never configured.
   }
@@ -64,12 +72,17 @@ async function readDictationSettings(
 
 /** The language set for dictation in the host's Voice settings. */
 export async function readLanguage(paseoHome?: string): Promise<string | undefined> {
-  return (await readDictationSettings(paseoHome)).language;
+  return (await readDictationSettings(paseoHome)).stt?.language;
+}
+
+/** How loud other apps stay while dictating, in percent of their own volume. */
+export async function readAppVolume(paseoHome?: string): Promise<number> {
+  return (await readDictationSettings(paseoHome)).chatgptVoiceAppVolume ?? DEFAULT_APP_VOLUME;
 }
 
 /** The key Paseo sends is the one saved in its own dictation settings, so there is no second copy. */
 export async function readAccessKey(port: number, paseoHome?: string): Promise<string | undefined> {
-  const { baseUrl, apiKey } = await readDictationSettings(paseoHome);
+  const { baseUrl, apiKey } = (await readDictationSettings(paseoHome)).stt ?? {};
   if (!baseUrl || !URL.canParse(baseUrl)) return undefined;
   const url = new URL(baseUrl);
   // A key saved for another service must never unlock this one.

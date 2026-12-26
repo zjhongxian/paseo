@@ -9,7 +9,11 @@ const sessionId = z.string().min(1).max(64);
 /** One recording. It lives as long as the subscription; releasing it drops the recording. */
 export const liveDictation = defineSubscription({
   name: "dictation.live",
-  input: z.object({ sessionId }),
+  input: z.object({
+    sessionId,
+    /** Lower other apps on the host. Only for an app on the same computer. */
+    lowerOtherApps: z.boolean().optional(),
+  }),
   event: z.discriminatedUnion("type", [
     /** Sent first. A second one means Paseo reconnected and the text starts over. */
     z.object({ type: z.literal("started") }),

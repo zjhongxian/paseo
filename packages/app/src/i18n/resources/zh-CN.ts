@@ -3023,6 +3023,10 @@ export const zhCN: TranslationResources = {
         enabledHint: "对着消息框说话，无需打字",
         chatgptVoice: "ChatGPT 实时听写",
         chatgptVoiceHint: "边说边出字。使用你的 Codex 登录，通过非官方接口将语音发送到 ChatGPT",
+        appVolume: "其它程序的音量",
+        appVolumeHint: "在这台电脑上实时听写时压低，结束后恢复",
+        appVolumeUnchanged: "不变",
+        appVolumeMuted: "静音",
       },
       voiceMode: {
         title: "语音模式",

@@ -3126,6 +3126,10 @@ export const fr: TranslationResources = {
         chatgptVoice: "Dictée en direct ChatGPT",
         chatgptVoiceHint:
           "Les mots s’affichent pendant que vous parlez. Utilise votre connexion Codex et envoie l’audio à ChatGPT via une API non officielle",
+        appVolume: "Volume des autres applications",
+        appVolumeHint: "Réduit pendant la dictée en direct sur cet ordinateur, puis rétabli",
+        appVolumeUnchanged: "Inchangé",
+        appVolumeMuted: "Muet",
       },
       voiceMode: {
         title: "Mode vocal",

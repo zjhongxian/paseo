@@ -3080,6 +3080,10 @@ export const ko: TranslationResources = {
         chatgptVoice: "ChatGPT 실시간 받아쓰기",
         chatgptVoiceHint:
           "말하는 동안 글자가 나타납니다. Codex 로그인을 사용하며 비공식 API로 음성을 ChatGPT에 보냅니다",
+        appVolume: "다른 앱의 음량",
+        appVolumeHint: "이 컴퓨터에서 실시간 받아쓰기를 하는 동안 낮추고, 끝나면 되돌립니다",
+        appVolumeUnchanged: "변경 안 함",
+        appVolumeMuted: "음소거",
       },
       voiceMode: {
         title: "음성 모드",

@@ -3,12 +3,14 @@ import { appendAudio, finishDictation, liveDictation } from "../../shared/live.j
 import { LiveText } from "../../shared/live-text.js";
 import { type Bar, showBar } from "./bar.js";
 import { type ComposerDom, cursorIn, pressSend, promptIn } from "./composer-dom.js";
+import { isLocalHost } from "./local-host.js";
 import { startRecorder, toBase64 } from "./recorder.js";
 
 export interface DictationOptions {
   client: PluginClientContext;
   dom: ComposerDom;
   theme: PluginHostProps["theme"];
+  hostId: string;
   /** The composer as of now; the object changes with every keystroke. */
   composer(): PluginComposer;
   onError(message: string): void;
@@ -70,7 +72,7 @@ class Dictation {
     window.addEventListener("keydown", this.onKeyDown, true);
     this.unsubscribe = client.subscribe(
       liveDictation,
-      { sessionId: this.sessionId },
+      { sessionId: this.sessionId, lowerOtherApps: isLocalHost(options.hostId) },
       (event) => {
         if (this.disposed) return;
         if (event.type === "text") this.show(event.text);

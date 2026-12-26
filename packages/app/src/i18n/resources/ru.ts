@@ -3101,6 +3101,11 @@ export const ru: TranslationResources = {
         chatgptVoice: "Живая диктовка ChatGPT",
         chatgptVoiceHint:
           "Слова появляются, пока вы говорите. Использует ваш вход в Codex и отправляет звук в ChatGPT через неофициальный API",
+        appVolume: "Громкость других приложений",
+        appVolumeHint:
+          "Снижается во время живой диктовки на этом компьютере, затем восстанавливается",
+        appVolumeUnchanged: "Без изменений",
+        appVolumeMuted: "Без звука",
       },
       voiceMode: {
         title: "Голосовой режим",

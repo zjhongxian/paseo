@@ -2130,6 +2130,16 @@ describe("DaemonConfigStore speech settings", () => {
     expect(applied).toEqual([]);
   });
 
+  test("keeps other apps at 20% during dictation until changed, on Windows only", async () => {
+    const { store, paseoHome } = createSpeechStore();
+    const volume = () => store.get().features?.dictation.chatgptVoiceAppVolume;
+    const isWindows = process.platform === "win32";
+    expect(volume()).toBe(isWindows ? 20 : undefined);
+    await store.patch({ features: { dictation: { chatgptVoiceAppVolume: 0 } } });
+    expect(volume()).toBe(isWindows ? 0 : undefined);
+    expect(loadPersistedConfig(paseoHome).features?.dictation?.chatgptVoiceAppVolume).toBe(0);
+  });
+
   test("reload applies hand-edited speech settings without a restart", async () => {
     const { paseoHome, store, applied, persisted } = createSpeechStore();
     writeFileSync(

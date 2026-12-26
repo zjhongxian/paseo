@@ -3,11 +3,13 @@ import { readAccessKey, readChatGptLogin } from "./server/credentials.js";
 import { startDictationServer } from "./server/http.js";
 import { serveLiveDictation } from "./server/live.js";
 import { transcribe } from "./server/transcribe.js";
+import { startVolumeDucker } from "./server/volume.js";
 
 const PORT = 8788;
 
 export default function contribute(server: PluginServerContext) {
-  const stopLive = serveLiveDictation(server);
+  const ducker = process.platform === "win32" ? startVolumeDucker() : undefined;
+  const stopLive = serveLiveDictation(server, ducker);
   // Paseo's own dictation, still used on phones, uploads whole recordings here.
   const stopServer = startDictationServer({
     port: PORT,
@@ -16,6 +18,6 @@ export default function contribute(server: PluginServerContext) {
   });
   return async () => {
     stopLive();
-    await stopServer();
+    await Promise.all([stopServer(), ducker?.close()]);
   };
 }

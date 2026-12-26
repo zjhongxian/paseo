@@ -156,6 +156,7 @@ const FeatureDictationSchema = z
     enabled: z.boolean().optional(),
     // Runs the opt-in `chatgpt-voice` built-in plugin.
     chatgptVoice: z.boolean().optional(),
+    chatgptVoiceAppVolume: z.number().int().min(0).max(100).optional(),
     stt: SpeechSttConfigSchema.optional(),
   })
   .strict();

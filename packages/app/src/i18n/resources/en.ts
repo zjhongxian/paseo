@@ -3163,6 +3163,10 @@ export const en = {
         chatgptVoice: "ChatGPT live dictation",
         chatgptVoiceHint:
           "Words appear as you speak. Uses your Codex sign-in and sends audio to ChatGPT through an unofficial API",
+        appVolume: "Volume of other apps",
+        appVolumeHint: "Lowered during live dictation on this computer, then restored",
+        appVolumeUnchanged: "Unchanged",
+        appVolumeMuted: "Muted",
       },
       voiceMode: {
         title: "Voice mode",
