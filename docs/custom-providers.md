@@ -518,6 +518,12 @@ ACP agents communicate over JSON-RPC 2.0 on stdio. Paseo spawns the agent proces
 
 Paseo also ships an in-app ACP provider catalog for common agents, including CodeWhale, Cursor, DeepAgents, DimCode, Gemini CLI, Hermes, Qwen Code, and Kimi Code. Most catalog entries create the same `extends: "acp"` provider config shown below. Goose, Hermes, and Hoplite activate their [bundled providers](plugins.md#built-in-plugins) instead. An existing `extends: "acp"` entry for goose or Hermes migrates to the bundled provider on load and keeps a custom command. Hermes agents saved with the old adapter resume with their mode translated (`plugins/hermes-provider/server/legacy-modes.ts`).
 
+### Kimi Code on Windows
+
+Select **Kimi Code CLI** in the provider catalog and keep the default `["kimi", "acp"]` command. On a Windows host, Paseo checks for the CLI on PATH, in WinGet packages, and in `%KIMI_INSTALL_DIR%\bin` (by default `%USERPROFILE%\.kimi-code\bin`). If the CLI is missing, open Kimi Code Desktop 1.4 or later on the same host and refresh providers. Keep the app running while using it. The diagnostic shows `Kimi Code Desktop (KAP)` when connected.
+
+Paseo discovers the running desktop through the Kimi Agent Protocol using the instance records in `%KIMI_CODE_HOME%\server\instances`. The default home is `%USERPROFILE%\.kimi-code`. Desktop sessions appear in Kimi Code and start with manual approvals. Refreshing the model list creates no desktop sessions. The desktop connection supports text prompts and uses the desktop's own tools and environment. Use the CLI for attachments, command wrappers, or per-session MCP servers. Custom launch commands keep their original behavior.
+
 ### Adding a generic ACP provider
 
 Set `extends: "acp"` and provide a `command`:

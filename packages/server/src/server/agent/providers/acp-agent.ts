@@ -143,7 +143,7 @@ import {
   buildStringCommandShellInvocation,
   createStringCommandShellEnvOverlay,
 } from "../../../utils/string-command-shell.js";
-import { spawnProcess } from "../../../utils/spawn.js";
+import { spawnProcess, type SpawnProcessOptions } from "../../../utils/spawn.js";
 import {
   type DiagnosticEntry,
   toDiagnosticErrorMessage,
@@ -514,7 +514,10 @@ interface ACPAgentClientOptions {
   now?: () => number;
 }
 
+type SpawnACPAdapter = (options: SpawnProcessOptions, probe: boolean) => Promise<ChildProcess>;
+
 interface ACPAgentSessionOptions {
+  spawnAdapter?: SpawnACPAdapter;
   provider: string;
   usageProvider?: string;
   logger: Logger;
@@ -1096,6 +1099,7 @@ export class ACPAgentClient implements AgentClient {
   protected readonly logger: Logger;
   protected readonly runtimeSettings?: ProviderRuntimeSettings;
   protected readonly defaultCommand: [string, ...string[]];
+  protected spawnAdapter?: SpawnACPAdapter;
   protected readonly defaultModes: AgentMode[];
   private readonly catalogModelResolver?: ACPCatalogModelResolver;
   private readonly modelTransformer?: (models: AgentModelDefinition[]) => AgentModelDefinition[];
@@ -1193,6 +1197,7 @@ export class ACPAgentClient implements AgentClient {
         logger: this.logger,
         runtimeSettings: this.runtimeSettings,
         defaultCommand: this.defaultCommand,
+        spawnAdapter: this.spawnAdapter,
         defaultModes: this.defaultModes,
         modelTransformer: this.modelTransformer,
         sessionResponseTransformer: this.sessionResponseTransformer,
@@ -1252,6 +1257,7 @@ export class ACPAgentClient implements AgentClient {
       logger: this.logger,
       runtimeSettings: this.runtimeSettings,
       defaultCommand: this.defaultCommand,
+      spawnAdapter: this.spawnAdapter,
       defaultModes: this.defaultModes,
       modelTransformer: this.modelTransformer,
       sessionResponseTransformer: this.sessionResponseTransformer,
@@ -1762,9 +1768,8 @@ export class ACPAgentClient implements AgentClient {
     client: ACPClient = this.buildProbeClient(),
     ownsProcessGroup = false,
   ): Promise<ACPProcessTransport> {
-    const { command, args } = await this.resolveLaunchCommand();
     const detached = ownsProcessGroup && process.platform !== "win32";
-    const child = spawnProcess(command, args, {
+    const options: SpawnProcessOptions = {
       cwd: process.cwd(),
       detached,
       ...createProviderEnvSpec({
@@ -1772,7 +1777,14 @@ export class ACPAgentClient implements AgentClient {
         overlays: [launchEnv],
       }),
       stdio: ["pipe", "pipe", "pipe"],
-    });
+    };
+    let child: ChildProcess;
+    if (this.spawnAdapter) {
+      child = await this.spawnAdapter(options, true);
+    } else {
+      const { command, args } = await this.resolveLaunchCommand();
+      child = spawnProcess(command, args, options);
+    }
     assertChildWithPipes(child);
 
     const stderrChunks: string[] = [];
@@ -2099,6 +2111,7 @@ export class ACPAgentSession implements AgentSession, ACPClient {
   private readonly logger: Logger;
   private readonly runtimeSettings?: ProviderRuntimeSettings;
   private readonly defaultCommand: [string, ...string[]];
+  private readonly spawnAdapter?: SpawnACPAdapter;
   private readonly defaultModes: AgentMode[];
   protected readonly modelTransformer?: (models: AgentModelDefinition[]) => AgentModelDefinition[];
   private readonly sessionResponseTransformer?: (
@@ -2195,6 +2208,7 @@ export class ACPAgentSession implements AgentSession, ACPClient {
     this.interruptKillGraceMs = options.interruptKillGraceMs ?? ACP_INTERRUPT_KILL_GRACE_MS;
     this.terminateProcess = options.terminateProcess ?? terminateWithTreeKill;
     this.baseCapabilities = { ...options.capabilities };
+    this.spawnAdapter = options.spawnAdapter;
     this.logger = options.logger.child({ module: "agent", provider: options.provider });
     this.runtimeSettings = options.runtimeSettings;
     this.defaultCommand = options.defaultCommand;
@@ -3574,7 +3588,8 @@ export class ACPAgentSession implements AgentSession, ACPClient {
     return resolveResumeProcessCwd(this.config.cwd, this.resumePurpose);
   }
 
-  private async spawnProcess(): Promise<SpawnedACPProcess> {
+  private async spawnSessionChild(options: SpawnProcessOptions): Promise<ChildProcess> {
+    if (this.spawnAdapter) return this.spawnAdapter(options, false);
     const prefix = await resolveProviderLaunch({
       commandConfig: this.runtimeSettings?.command,
       defaultBinary: this.defaultCommand[0],
@@ -3586,7 +3601,11 @@ export class ACPAgentSession implements AgentSession, ACPClient {
 
     const command = prefix.command;
     const args = [...prefix.args, ...this.defaultCommand.slice(1)];
-    const child = spawnProcess(command, args, {
+    return spawnProcess(command, args, options);
+  }
+
+  private async spawnProcess(): Promise<SpawnedACPProcess> {
+    const child = await this.spawnSessionChild({
       wrap: this.wrap,
       cwd: await this.resolveProcessCwd(),
       ...createProviderEnvSpec({
