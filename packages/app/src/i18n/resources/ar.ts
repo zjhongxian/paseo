@@ -232,6 +232,7 @@ export const ar: TranslationResources = {
       exitFullscreen: "الخروج من ملء الشاشة",
       focusHint: "{{shortcut}}للتركيز",
       addAttachment: "إضافة مرفق",
+      screenshot: "التقاط لقطة شاشة",
       interruptAgent: "عامل المقاطعة",
       queueMessage: "رسالة قائمة الانتظار",
       sendAndInterrupt: "إرسال ومقاطعة",
@@ -322,6 +323,7 @@ export const ar: TranslationResources = {
       uploadFailed: "Failed to upload file",
       noClipboardImage: "لا توجد صورة في الحافظة الحالية. جرّب اللصق من لوحة المفاتيح.",
       pasteImageFailed: "تعذر لصق الصورة",
+      screenshotFailed: "تعذر التقاط لقطة الشاشة أو إرفاقها. حاول مرة أخرى.",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
     providerSwitch: {

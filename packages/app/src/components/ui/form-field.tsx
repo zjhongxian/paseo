@@ -232,7 +232,7 @@ interface InlineActionButtonProps {
   children: ReactNode;
 }
 
-function InlineActionButton({
+export function InlineActionButton({
   size,
   onPress,
   disabled,

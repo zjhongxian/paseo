@@ -233,6 +233,7 @@ export const es: TranslationResources = {
       exitFullscreen: "Salir de pantalla completa",
       focusHint: "{{shortcut}}para enfocar",
       addAttachment: "Agregar archivo adjunto",
+      screenshot: "Hacer captura de pantalla",
       interruptAgent: "agente de interrupción",
       queueMessage: "mensaje de cola",
       sendAndInterrupt: "Enviar e interrumpir",
@@ -317,6 +318,7 @@ export const es: TranslationResources = {
       noClipboardImage:
         "No hay ninguna imagen en el portapapeles actual. Prueba a pegar desde el teclado.",
       pasteImageFailed: "No se pudo pegar la imagen",
+      screenshotFailed: "No se pudo capturar o adjuntar la pantalla. Inténtalo de nuevo.",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
     providerSwitch: {

@@ -1774,6 +1774,7 @@ function PermissionRequestCard({
     return (
       <MarkdownOccurrenceContext.Provider value={occurrenceContext}>
         <QuestionFormCard
+          client={client}
           permission={permission}
           onRespond={handleResponse}
           isResponding={isResponding}

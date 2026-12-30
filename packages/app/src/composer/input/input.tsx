@@ -60,6 +60,7 @@ import Mic from "lucide-react-native/icons/mic";
 import MicOff from "lucide-react-native/icons/mic-off";
 import CornerDownLeft from "lucide-react-native/icons/corner-down-left";
 import Plus from "lucide-react-native/icons/plus";
+import Scissors from "lucide-react-native/icons/scissors";
 import Square from "lucide-react-native/icons/square";
 import * as Haptics from "expo-haptics";
 import { awaitsDictationDecision, useDictation } from "@/hooks/use-dictation";
@@ -98,6 +99,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useComposerKeyboardScope } from "@/composer/keyboard-scope";
 import { RenderProfile } from "@/utils/render-profiler";
 import { useComposerHeight } from "./height";
+import { useScreenSnip } from "./use-screen-snip";
 import { ComposerInputPresentation } from "./presentation";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
 import { pasteLinkedClipboardText } from "@/composer/pasted-text";
@@ -377,6 +379,54 @@ function AttachmentDropdown({
         <AttachmentMenuList items={attachmentMenuItems} />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function ScreenSnipButton({
+  start,
+  pending,
+  disabled,
+  glyph,
+  buttonStyle,
+}: {
+  start: (() => Promise<void>) | undefined;
+  pending: boolean;
+  disabled: boolean;
+  glyph: ToolbarGlyph;
+  buttonStyle: React.ComponentProps<typeof TooltipTrigger>["style"];
+}) {
+  const { t } = useTranslation();
+  const label = t("composer.input.screenshot");
+  const renderIcon = useCallback(
+    ({ hovered }: { hovered?: boolean }) =>
+      pending ? (
+        <ThemedLoadingSpinner size="small" uniProps={iconForegroundMutedMapping} />
+      ) : (
+        <ThemedScissors
+          size={glyph.size}
+          strokeWidth={glyph.strokeWidth}
+          uniProps={glyphColorMapping(glyph, Boolean(hovered))}
+        />
+      ),
+    [glyph, pending],
+  );
+  if (!start) return null;
+  return (
+    <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
+      <TooltipTrigger
+        testID="message-input-screenshot"
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={disabled || pending}
+        onPress={start}
+        style={buttonStyle}
+      >
+        {renderIcon}
+      </TooltipTrigger>
+      <TooltipContent side="top" align="center" offset={8}>
+        <Text style={styles.tooltipText}>{label}</Text>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -1267,7 +1317,10 @@ interface ResolvedMessageInputProps {
   submitLabel: string | undefined;
 }
 
-function resolveMessageInputProps(props: MessageInputProps): ResolvedMessageInputProps {
+function resolveMessageInputProps(
+  props: MessageInputProps,
+  snipPending: boolean,
+): ResolvedMessageInputProps {
   return {
     value: props.value,
     onChangeText: props.onChangeText,
@@ -1277,7 +1330,7 @@ function resolveMessageInputProps(props: MessageInputProps): ResolvedMessageInpu
     submitButtonAccessibilityLabel: props.submitButtonAccessibilityLabel,
     submitButtonTestID: props.submitButtonTestID,
     submitIcon: props.submitIcon ?? "arrow",
-    isSubmitDisabled: props.isSubmitDisabled ?? false,
+    isSubmitDisabled: snipPending || (props.isSubmitDisabled ?? false),
     isSubmitLoading: props.isSubmitLoading ?? false,
     preserveHeightOnSubmit: props.preserveHeightOnSubmit ?? false,
     attachments: props.attachments,
@@ -1351,6 +1404,11 @@ function shouldShowFullscreenControl(
 
 export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
   function MessageInput(props, ref) {
+    const { start: startSnip, pending: snipPending } = useScreenSnip({
+      draftKey: props.autoFocusKey,
+      cwd: props.cwd,
+      onAddImages: props.onAddImages,
+    });
     const {
       value,
       onChangeText,
@@ -1397,7 +1455,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       readOnly,
       textReplacement,
       submitLabel,
-    } = resolveMessageInputProps(props);
+    } = resolveMessageInputProps(props, snipPending);
     const { isPaneFocused } = useComposerKeyboardScope();
     const mode = resolveComposerInputMode(inputMode);
     const { t } = useTranslation();
@@ -2385,6 +2443,15 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
                   addAttachmentLabel={t("composer.input.addAttachment")}
                 />
               )}
+              {!isFullscreen && mode.showAttachments && (
+                <ScreenSnipButton
+                  start={startSnip}
+                  pending={snipPending}
+                  disabled={!isConnected || disabled || isSubmitLoading || readOnly}
+                  glyph={toolbarGlyph}
+                  buttonStyle={attachButtonStyle}
+                />
+              )}
               {leftContent}
             </View>
 
@@ -2417,6 +2484,11 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         isConnected,
         disabled,
         attachButtonStyle,
+        startSnip,
+        snipPending,
+        toolbarGlyph,
+        isSubmitLoading,
+        readOnly,
         renderAttachButtonIcon,
         attachmentMenuItems,
         t,
@@ -2754,6 +2826,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
 })) as unknown as Record<string, object>;
 
 const ThemedPlus = withUnistyles(Plus);
+const ThemedScissors = withUnistyles(Scissors);
 const ThemedMic = withUnistyles(Mic);
 const ThemedMicOff = withUnistyles(MicOff);
 const ThemedArrowUp = withUnistyles(ArrowUp);

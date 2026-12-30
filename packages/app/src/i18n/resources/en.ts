@@ -230,6 +230,7 @@ export const en = {
       exitFullscreen: "Exit fullscreen",
       focusHint: "{{shortcut}} to focus",
       addAttachment: "Add attachment",
+      screenshot: "Take screenshot",
       interruptAgent: "Interrupt agent",
       queueMessage: "Queue message",
       sendAndInterrupt: "Send and interrupt",
@@ -312,6 +313,7 @@ export const en = {
       uploadFailed: "Failed to upload file",
       noClipboardImage: "No image in the current clipboard. Try pasting from your keyboard.",
       pasteImageFailed: "Failed to paste image",
+      screenshotFailed: "Could not capture or attach the screenshot. Try again.",
       fileTooLarge: "{{fileName}} is too large (max {{size}})",
     },
     providerSwitch: {

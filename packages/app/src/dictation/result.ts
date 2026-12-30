@@ -1,3 +1,9 @@
+export function appendDictation(value: string, transcript: string): string {
+  if (!transcript) return value;
+  const pad = value.length > 0 && !/\s$/.test(value);
+  return `${value}${pad ? " " : ""}${transcript}`;
+}
+
 export type DictationEmptyReason = "no-audio" | "no-transcript";
 
 export interface DictationRecording {

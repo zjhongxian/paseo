@@ -1,6 +1,13 @@
 import { Alert } from "@/components/ui/alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { useState, useCallback, useMemo, useRef, type RefObject } from "react";
+import { useState, useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { awaitsDictationDecision, useDictation } from "@/hooks/use-dictation";
+import { appendDictation } from "@/dictation/result";
+import {
+  InlineDictationControls,
+  resolveDictationResultText,
+} from "@/components/dictation-controls";
 import {
   View,
   Text,
@@ -41,6 +48,7 @@ import {
 } from "./question-form-card-core";
 
 interface QuestionFormCardProps {
+  client?: DaemonClient | null;
   permission: PendingPermission;
   onRespond: (response: AgentPermissionResponse) => void;
   isResponding: boolean;
@@ -302,6 +310,8 @@ function QuestionNav({
 }
 
 interface QuestionOtherInputProps {
+  client?: DaemonClient | null;
+  onDictatingChange: (active: boolean) => void;
   qIndex: number;
   inputRef: RefObject<EditingTextInputHandle | null>;
   accessibilityLabel: string;
@@ -313,6 +323,8 @@ interface QuestionOtherInputProps {
 }
 
 function QuestionOtherInput({
+  client = null,
+  onDictatingChange,
   qIndex,
   inputRef,
   accessibilityLabel,
@@ -322,27 +334,69 @@ function QuestionOtherInput({
   onChange,
   onSubmit,
 }: QuestionOtherInputProps) {
+  const { t } = useTranslation();
   const handleChange = useCallback(
     (text: string) => {
       onChange(qIndex, text);
     },
     [onChange, qIndex],
   );
+  const dictation = useDictation({
+    client,
+    enableDuration: true,
+    onTranscript: (text) => handleChange(appendDictation(value, text)),
+  });
+  const { status, partialTranscript, startError, error } = dictation;
+  const active = status.kind !== "idle";
+  const needsDecision = awaitsDictationDecision(status);
+  useLayoutEffect(() => onDictatingChange(active), [active, onDictatingChange]);
+
+  // Only the final transcript is an answer. Restore the draft on cancellation and
+  // leave the editor in charge of normal keystrokes (including IME composition).
+  const wasActive = useRef(false);
+  useLayoutEffect(() => {
+    if (active || wasActive.current) {
+      const preview = active && !needsDecision ? partialTranscript : "";
+      inputRef.current?.replaceText(appendDictation(value, preview));
+    }
+    wasActive.current = active;
+  }, [active, inputRef, needsDecision, partialTranscript, value]);
+
+  const disabled =
+    isResponding ||
+    !client?.isConnected ||
+    client.getLastServerInfoMessage()?.capabilities?.voice?.dictation.enabled === false;
+  const message = startError
+    ? t(`message.dictation.${startError}`)
+    : (resolveDictationResultText({ t, status, errorText: error ?? undefined }) ?? error);
+  const actions = useMemo(
+    () => <InlineDictationControls dictation={dictation} disabled={disabled} />,
+    [dictation, disabled],
+  );
   return (
-    <FormTextInput
-      ref={inputRef}
-      accessibilityLabel={accessibilityLabel}
-      placeholder={placeholder}
-      initialValue={value}
-      onChangeText={handleChange}
-      onSubmitEditing={onSubmit}
-      editable={!isResponding}
-      blurOnSubmit={false}
-    />
+    <>
+      <FormTextInput
+        ref={inputRef}
+        accessibilityLabel={accessibilityLabel}
+        placeholder={placeholder}
+        initialValue={value}
+        onChangeText={handleChange}
+        onSubmitEditing={onSubmit}
+        editable={!isResponding}
+        readOnly={active || isResponding}
+        blurOnSubmit={false}
+        trailing={actions}
+      />
+      {message ? <Alert variant="error" description={message} size="sm" /> : null}
+      {status.kind === "paused" ? (
+        <Alert description={t("message.dictation.paused")} size="sm" />
+      ) : null}
+    </>
   );
 }
 
 export function QuestionFormCard({
+  client,
   permission,
   onRespond,
   isResponding,
@@ -380,6 +434,8 @@ export function QuestionFormCard({
   const otherInputRef = useRef<EditingTextInputHandle | null>(null);
   const [respondingAction, setRespondingAction] = useState<"submit" | "dismiss" | null>(null);
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
+  const [dictating, setDictating] = useState(false);
+  const locked = isResponding || dictating;
 
   const toggleOption = useCallback(
     (qIndex: number, optIndex: number, multiSelect: boolean) => {
@@ -490,13 +546,21 @@ export function QuestionFormCard({
   );
 
   const handlePrimaryAction = useCallback(() => {
+    if (dictating) return;
     if (!isLastQuestion) {
       if (!activeQuestionAnswered || isResponding) return;
       setActiveQuestionIndex((index) => Math.min(index + 1, (questions?.length ?? 1) - 1));
       return;
     }
     handleSubmit();
-  }, [activeQuestionAnswered, handleSubmit, isLastQuestion, isResponding, questions?.length]);
+  }, [
+    activeQuestionAnswered,
+    dictating,
+    handleSubmit,
+    isLastQuestion,
+    isResponding,
+    questions?.length,
+  ]);
 
   const dismissButtonStyle = useCallback(
     ({ pressed, hovered }: PressableStateCallbackType & { hovered?: boolean }) => [
@@ -511,7 +575,7 @@ export function QuestionFormCard({
   );
 
   const pendingAction = isResponding ? respondingAction : null;
-  const primaryDisabled = isResponding || (isLastQuestion ? !allAnswered : !activeQuestionAnswered);
+  const primaryDisabled = locked || (isLastQuestion ? !allAnswered : !activeQuestionAnswered);
   const primaryActionLabel = isLastQuestion
     ? t("message.question.submit")
     : t("message.question.next");
@@ -580,7 +644,7 @@ export function QuestionFormCard({
           questions={questions}
           activeIndex={resolvedActiveQuestionIndex}
           isAnswered={navIsAnswered}
-          isResponding={isResponding}
+          isResponding={locked}
           onSelect={handleSelectQuestion}
         />
         <ScrollView
@@ -609,7 +673,7 @@ export function QuestionFormCard({
                       option={opt}
                       isSelected={selected.has(optIndex)}
                       multiSelect={activeQuestion.multiSelect}
-                      isResponding={isResponding}
+                      isResponding={locked}
                       onToggle={toggleOption}
                     />
                   ))}
@@ -617,6 +681,8 @@ export function QuestionFormCard({
               ) : null}
               {showTextInput ? (
                 <QuestionOtherInput
+                  client={client}
+                  onDictatingChange={setDictating}
                   qIndex={resolvedActiveQuestionIndex}
                   inputRef={otherInputRef}
                   accessibilityLabel={activeQuestion.question}
@@ -641,7 +707,7 @@ export function QuestionFormCard({
           <Pressable
             style={dismissButtonStyle}
             onPress={handleDeny}
-            disabled={isResponding}
+            disabled={locked}
             accessibilityRole="button"
             accessibilityLabel={dismissLabel}
             testID="question-form-dismiss"

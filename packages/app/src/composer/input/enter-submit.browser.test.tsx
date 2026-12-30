@@ -4,7 +4,8 @@ import { Dimensions } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ComposerKeyboardScopeProvider } from "@/composer/keyboard-scope";
-import type { MessagePayload, TextReplacement } from "@/composer/types";
+import type { ImageAttachment, MessagePayload, TextReplacement } from "@/composer/types";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { CoreRegistriesProvider } from "@/core-actions/testing";
 import { ToastProvider } from "@/contexts/toast-context";
 import {
@@ -49,6 +50,8 @@ const EMPTY_ATTACHMENTS: [] = [];
 const EMPTY_MENU_ITEMS: [] = [];
 
 function renderComposer(options: {
+  client?: DaemonClient;
+  onAddImages?: (images: ImageAttachment[]) => void;
   sendShortcut?: SendShortcut;
   pointer?: PointerCapabilitiesSource;
   hardwareKeyboard?: HardwareKeyboardPresenceSource;
@@ -73,7 +76,8 @@ function renderComposer(options: {
                   attachments={EMPTY_ATTACHMENTS}
                   cwd="/workspace"
                   attachmentMenuItems={EMPTY_MENU_ITEMS}
-                  client={null}
+                  client={options.client ?? null}
+                  onAddImages={options.onAddImages}
                   defaultSendBehavior="interrupt"
                   sendShortcut={options.sendShortcut ?? "enter"}
                   textReplacement={EMPTY_REPLACEMENT}
@@ -167,7 +171,7 @@ describe("MessageInput Enter-to-send across compact and desktop/touch capabiliti
     expect(submitted).toEqual([]);
   });
 
-  // Keep this last: getIsElectron() latches true once window.paseoDesktop is observed.
+  // Keep Electron tests last: getIsElectron() latches true once window.paseoDesktop is observed.
   it("submits on Enter in a narrow Electron window even when pointer/hardware presence reports coarse", async () => {
     window.paseoDesktop = { platform: "linux" };
     await page.viewport(520, 800);
@@ -186,5 +190,76 @@ describe("MessageInput Enter-to-send across compact and desktop/touch capabiliti
     await userEvent.keyboard("{Enter}");
     expect(submitted).toHaveLength(1);
     expect(submitted[0]?.text).toBe("electron narrow");
+  });
+
+  function connectedClient() {
+    return {
+      isConnected: true,
+      subscribeRawMessages: () => () => {},
+      subscribeConnectionStatus: () => () => {},
+      on: () => () => {},
+    } as unknown as DaemonClient;
+  }
+
+  it("ignores a late screenshot after the composer closes", async () => {
+    let finish!: (png: Uint8Array) => void;
+    const capture = new Promise<Uint8Array>((resolve) => {
+      finish = resolve;
+    });
+    const invoke = vi.fn();
+    window.paseoDesktop = { platform: "win32", dialog: { captureScreen: () => capture }, invoke };
+    const onAddImages = vi.fn();
+    const onSubmit = vi.fn();
+    const view = renderComposer({ client: connectedClient(), onAddImages, onSubmit });
+    const text = page.getByRole("textbox", { name: "Message agent..." });
+    await userEvent.type(text, "Pending capture");
+    const snip = page.getByTestId("message-input-screenshot");
+    await snip.click();
+    await text.click();
+    await userEvent.keyboard("{Enter}");
+    expect(onSubmit).not.toHaveBeenCalled();
+    view.unmount();
+    finish(new Uint8Array([1, 2, 3]));
+    await capture;
+    expect(invoke).not.toHaveBeenCalledWith("write_attachment_bytes", expect.anything());
+    expect(onAddImages).not.toHaveBeenCalled();
+  });
+
+  it("attaches a screenshot beside the plus button without submitting or replacing text", async () => {
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    const captureScreen = vi
+      .fn(async (): Promise<Uint8Array | null> => bytes)
+      .mockResolvedValueOnce(null);
+    const invoke = vi.fn(async () => ({ path: "image.png", byteSize: bytes.length }));
+    window.paseoDesktop = { platform: "win32", dialog: { captureScreen }, invoke };
+    const client = connectedClient();
+    const onAddImages = vi.fn();
+    const onSubmit = vi.fn();
+    const view = renderComposer({ client, onAddImages, onSubmit });
+    const text = page.getByRole("textbox", { name: "Message agent..." });
+    await userEvent.type(text, "Keep this draft");
+    const snip = page.getByTestId("message-input-screenshot");
+    const plus = view.getByTestId("message-input-attach-button");
+    expect(snip.element().getBoundingClientRect().left).toBeGreaterThan(
+      plus.getBoundingClientRect().left,
+    );
+    await snip.click();
+    expect(captureScreen).toHaveBeenCalledOnce();
+    expect(onAddImages).not.toHaveBeenCalled();
+    await snip.click();
+    await expect.poll(() => onAddImages.mock.calls.length).toBe(1);
+    expect(invoke).toHaveBeenCalledWith(
+      "write_attachment_bytes",
+      expect.objectContaining({ bytes, extension: ".png" }),
+    );
+    expect(onAddImages).toHaveBeenCalledWith([
+      expect.objectContaining({
+        mimeType: "image/png",
+        storageType: "desktop-file",
+        fileName: expect.stringMatching(/^screenshot-.*\.png$/),
+      }),
+    ]);
+    await expect.element(text).toHaveValue("Keep this draft");
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

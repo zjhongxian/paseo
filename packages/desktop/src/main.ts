@@ -52,6 +52,11 @@ import { reloadWhenRendererExits } from "./window/renderer-recovery.js";
 import { showWindowWhenReady } from "./window/show-when-ready.js";
 import { resolveDesktopWindowChromeMode, windowChromeModeArgument } from "./window/chrome.js";
 import { registerDialogHandlers, showExternalProtocolPrompt } from "./features/dialogs.js";
+import {
+  createScreenSnip,
+  readClipboardPng,
+  runWindowsSnippingTool,
+} from "./features/screen-snip.js";
 import { createExternalProtocolPolicy } from "./features/external-protocol-policy.js";
 import {
   registerNotificationHandlers,
@@ -1212,6 +1217,19 @@ async function bootstrap(): Promise<void> {
   registerDaemonManager({ attachments: desktopAttachments });
   registerWindowManager({ mode: DESKTOP_WINDOW_CHROME_MODE });
   registerDialogHandlers();
+  if (process.platform === "win32") {
+    const snip = createScreenSnip({
+      runTool: runWindowsSnippingTool,
+      readPng: () => readClipboardPng(clipboard),
+    });
+    ipcMain.handle("paseo:dialog:screen-snip", (event) => {
+      const win = ownedDesktopWindows.focused(BrowserWindow.getFocusedWindow());
+      if (win?.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) {
+        throw new Error("Screen snipping requires a focused Paseo window.");
+      }
+      return snip();
+    });
+  }
   registerNotificationHandlers();
   ipcMain.handle("paseo:opener:openUrl", async (event, value: unknown) => {
     await externalUrlOpener.open(value, {

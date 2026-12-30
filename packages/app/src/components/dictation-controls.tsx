@@ -1,3 +1,5 @@
+import { InlineActionButton } from "@/components/ui/form-field";
+import { controlIconSize } from "@/components/ui/control-geometry";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useMemo } from "react";
 import { View, Text, Pressable } from "react-native";
@@ -12,7 +14,11 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { VolumeMeter } from "./volume-meter";
 import { FOOTER_HEIGHT } from "@/constants/layout";
-import { awaitsDictationDecision, type DictationStatus } from "@/hooks/use-dictation";
+import {
+  awaitsDictationDecision,
+  type DictationStatus,
+  type UseDictationResult,
+} from "@/hooks/use-dictation";
 import type { DictationEmptyReason } from "@/dictation/result";
 
 interface DictationControlsProps {
@@ -36,7 +42,7 @@ const EMPTY_REASON_MESSAGE_KEYS = {
   "no-transcript": "message.dictation.empty.noTranscript",
 } as const satisfies Record<DictationEmptyReason, string>;
 
-function resolveResultText(input: {
+export function resolveDictationResultText(input: {
   t: TFunction;
   status: DictationStatus;
   errorText?: string;
@@ -57,6 +63,72 @@ function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+}
+
+export function InlineDictationControls({
+  dictation,
+  disabled,
+}: {
+  dictation: UseDictationResult;
+  disabled: boolean;
+}) {
+  const { theme } = useUnistyles();
+  const { t } = useTranslation();
+  const { status, isRecording, isProcessing } = dictation;
+  const iconSize = controlIconSize.md;
+  if (status.kind === "idle")
+    return (
+      <InlineActionButton
+        size="md"
+        disabled={disabled}
+        accessibilityLabel={t("message.dictation.start")}
+        onPress={dictation.startDictation}
+      >
+        <Mic
+          size={iconSize}
+          color={disabled ? theme.colors.foregroundExtraMuted : theme.colors.foregroundMuted}
+        />
+      </InlineActionButton>
+    );
+  const needsDecision = awaitsDictationDecision(status);
+  if (isProcessing || (!isRecording && !needsDecision))
+    return <LoadingSpinner size="small" color={theme.colors.foregroundMuted} />;
+  const canRetry = needsDecision && (status.kind !== "empty" || status.reason !== "no-audio");
+  return (
+    <>
+      {isRecording ? (
+        <Text style={styles.inlineTimer}>{formatDuration(dictation.duration)}</Text>
+      ) : null}
+      <InlineActionButton
+        size="md"
+        disabled={false}
+        accessibilityLabel={t("message.dictation.cancel")}
+        onPress={needsDecision ? dictation.discardFailedDictation : dictation.cancelDictation}
+      >
+        <X size={iconSize} color={theme.colors.foregroundMuted} />
+      </InlineActionButton>
+      {isRecording ? (
+        <InlineActionButton
+          size="md"
+          disabled={false}
+          accessibilityLabel={t("message.dictation.insert")}
+          onPress={dictation.confirmDictation}
+        >
+          <Check size={iconSize} color={theme.colors.accent} />
+        </InlineActionButton>
+      ) : null}
+      {canRetry ? (
+        <InlineActionButton
+          size="md"
+          disabled={disabled}
+          accessibilityLabel={t("message.dictation.retry")}
+          onPress={dictation.retryFailedDictation}
+        >
+          <RefreshCcw size={iconSize} color={theme.colors.accent} />
+        </InlineActionButton>
+      ) : null}
+    </>
+  );
 }
 
 export function DictationControls({
@@ -193,7 +265,7 @@ export function DictationOverlay({
   const showActiveState = isRecording || isProcessing || isFailed;
   const actionsDisabled = isProcessing;
   const handleCancel = isFailed && onDiscard ? onDiscard : onCancel;
-  const resultText = resolveResultText({ t, status, errorText });
+  const resultText = resolveDictationResultText({ t, status, errorText });
 
   const containerStyle = useMemo(
     () => [
@@ -313,6 +385,11 @@ export function DictationOverlay({
 const BUTTON_SIZE = 32;
 
 const styles = StyleSheet.create((theme) => ({
+  inlineTimer: {
+    color: theme.colors.destructive,
+    fontSize: theme.fontSize.sm,
+    fontVariant: ["tabular-nums"],
+  },
   micButton: {
     width: BUTTON_SIZE,
     height: BUTTON_SIZE,

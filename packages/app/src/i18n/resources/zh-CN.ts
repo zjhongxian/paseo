@@ -232,6 +232,7 @@ export const zhCN: TranslationResources = {
       exitFullscreen: "退出全屏",
       focusHint: "{{shortcut}} 聚焦",
       addAttachment: "添加附件",
+      screenshot: "截图",
       interruptAgent: "中断智能体",
       queueMessage: "消息排队",
       sendAndInterrupt: "发送并中断",
@@ -314,6 +315,7 @@ export const zhCN: TranslationResources = {
       uploadFailed: "上传文件失败",
       noClipboardImage: "当前剪贴板中没有图片。请尝试通过键盘粘贴。",
       pasteImageFailed: "无法粘贴图片",
+      screenshotFailed: "截图或添加附件失败，请重试。",
       fileTooLarge: "{{fileName}} 太大（最大 {{size}}）",
     },
     providerSwitch: {

@@ -242,6 +242,8 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
 
   const audio = useDictationAudioSource({
     onPcmSegment: (audioData) => {
+      // Stopping capture flushes a final chunk. It must not reopen a cancelled stream.
+      if (actionGateRef.current.cancelling) return;
       senderRef.current?.enqueueSegment(audioData);
     },
     onError: (err) => {
@@ -279,6 +281,7 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
     }
 
     actionGateRef.current.starting = true;
+    const attemptId = attemptGuardRef.current.next();
     setError(null);
     setStartError(null);
     setPartialTranscript("");
@@ -290,6 +293,11 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
     let captureStarted = false;
     try {
       await audio.start();
+      // The permission prompt can outlive the input that requested the microphone.
+      if (!attemptGuardRef.current.isCurrent(attemptId)) {
+        await audio.stop().catch(() => undefined);
+        return;
+      }
       captureStarted = true;
       isRecordingRef.current = true;
       setIsRecording(true);
@@ -300,6 +308,7 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
         await startNewStream("start");
       }
     } catch (err) {
+      if (!attemptGuardRef.current.isCurrent(attemptId)) return;
       await audio.stop().catch(() => undefined);
       stopDurationTracking();
       isRecordingRef.current = false;
@@ -473,6 +482,11 @@ export function useDictation(options: UseDictationOptions): UseDictationResult {
     return () => {
       attemptGuard.cancel();
       stopDurationTracking();
+      try {
+        senderRef.current?.cancel();
+      } catch {
+        // The host may already be disconnected during teardown.
+      }
       void audioStop.current().catch(() => undefined);
       senderRef.current?.dispose();
     };

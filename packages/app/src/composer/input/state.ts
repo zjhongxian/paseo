@@ -1,3 +1,4 @@
+import { appendDictation } from "@/dictation/result";
 import type { SendShortcut } from "@/hooks/use-settings";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import type { ActiveTurnBehavior } from "@getpaseo/protocol/messages";
@@ -74,8 +75,7 @@ interface DictationTranscriptContext {
 
 export function applyDictationTranscript(text: string, ctx: DictationTranscriptContext): void {
   if (!text) return;
-  const shouldPad = ctx.value.length > 0 && !/\s$/.test(ctx.value);
-  const nextValue = `${ctx.value}${shouldPad ? " " : ""}${text}`;
+  const nextValue = appendDictation(ctx.value, text);
 
   ctx.replaceText(nextValue);
   if (!ctx.autoSend || ctx.isSubmitDisabled) return;

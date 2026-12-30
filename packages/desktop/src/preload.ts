@@ -90,6 +90,10 @@ contextBridge.exposeInMainWorld("paseoDesktop", {
     }),
   },
   dialog: {
+    captureScreen:
+      process.platform === "win32"
+        ? () => ipcRenderer.invoke("paseo:dialog:screen-snip") as Promise<Uint8Array | null>
+        : undefined,
     ask: (message: string, options?: Record<string, unknown>) =>
       ipcRenderer.invoke("paseo:dialog:ask", message, options),
     askWithCheckbox: (message: string, options: Record<string, unknown>) =>

@@ -233,6 +233,7 @@ export const ru: TranslationResources = {
       exitFullscreen: "Выйти из полноэкранного режима",
       focusHint: "{{shortcut}}, для фокуса",
       addAttachment: "Добавить вложение",
+      screenshot: "Сделать снимок экрана",
       interruptAgent: "Прервать агента",
       queueMessage: "Сообщение в очередь",
       sendAndInterrupt: "Отправить и прервать",
@@ -320,6 +321,7 @@ export const ru: TranslationResources = {
       noClipboardImage:
         "В текущем буфере обмена нет изображения. Попробуйте вставить его с клавиатуры.",
       pasteImageFailed: "Не удалось вставить изображение",
+      screenshotFailed: "Не удалось сделать или прикрепить снимок экрана. Повторите попытку.",
       fileTooLarge: "Файл {{fileName}} слишком большой (максимальный размер: {{size}})",
     },
     providerSwitch: {

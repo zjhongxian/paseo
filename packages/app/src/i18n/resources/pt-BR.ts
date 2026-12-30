@@ -233,6 +233,7 @@ export const ptBR: TranslationResources = {
       exitFullscreen: "Sair da tela cheia",
       focusHint: "{{shortcut}} para focar",
       addAttachment: "Adicionar anexo",
+      screenshot: "Capturar tela",
       interruptAgent: "Interromper agente",
       queueMessage: "Enfileirar mensagem",
       sendAndInterrupt: "Enviar e interromper",
@@ -316,6 +317,7 @@ export const ptBR: TranslationResources = {
       uploadFailed: "Falha ao enviar arquivo",
       noClipboardImage: "Não há imagem na área de transferência atual. Tente colar pelo teclado.",
       pasteImageFailed: "Falha ao colar a imagem",
+      screenshotFailed: "Não foi possível capturar ou anexar a imagem. Tente novamente.",
       fileTooLarge: "{{fileName}} é grande demais (máximo {{size}})",
     },
     providerSwitch: {

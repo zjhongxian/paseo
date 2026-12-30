@@ -2,6 +2,8 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { within } from "@testing-library/dom";
 import type { AgentPermissionResponse } from "@getpaseo/protocol/agent-types";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import type { DictationAudioSourceConfig } from "@/hooks/use-dictation-audio-source.types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n as testI18n } from "@/i18n/i18next";
 import type { PendingPermission } from "@/types/shared";
@@ -9,6 +11,51 @@ import { QuestionFormCard } from "./question-form-card";
 
 // Load translations so controls expose their real accessible names.
 void testI18n;
+
+let emitAudio: DictationAudioSourceConfig["onPcmSegment"];
+const startCapture = vi.fn(async () => {});
+const stopCapture = vi.fn(async () => {});
+vi.mock("@/hooks/use-dictation-audio-source", () => ({
+  useDictationAudioSource: ({ onPcmSegment }: DictationAudioSourceConfig) => ({
+    start: async () => {
+      await startCapture();
+      emitAudio = onPcmSegment;
+    },
+    stop: stopCapture,
+    volume: 0,
+    isPaused: false,
+  }),
+}));
+
+function createDictationClient() {
+  let acknowledge: (message: unknown) => void;
+  let partial: (message: unknown) => void;
+  let dictationId: string;
+  return {
+    isConnected: true,
+    getLastServerInfoMessage: () => null,
+    subscribeConnectionStatus: () => () => {},
+    on(_event: string, handler: typeof partial) {
+      partial = handler;
+      return () => {};
+    },
+    preview(text: string) {
+      partial({ type: "dictation_stream_partial", payload: { dictationId, text } });
+    },
+    subscribeRawMessages(handler: typeof acknowledge) {
+      acknowledge = handler;
+      return () => {};
+    },
+    startDictationStream: vi.fn(async (id: string) => {
+      dictationId = id;
+    }),
+    sendDictationStreamChunk(id: string, ackSeq: number) {
+      acknowledge({ type: "dictation_stream_ack", payload: { dictationId: id, ackSeq } });
+    },
+    finishDictationStream: vi.fn(async () => ({ text: "自定义回答" })),
+    cancelDictationStream: vi.fn(),
+  };
+}
 
 // The Markdown engine does not load in this harness; question and option text are covered by
 // e2e/browser/question-prompt-pagination.spec.ts. Plain text keeps these tests on the answers.
@@ -61,9 +108,11 @@ function mountCard(question: Record<string, unknown>, following: Record<string, 
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
+  const client = createDictationClient();
   act(() =>
     root.render(
       <QuestionFormCard
+        client={client as unknown as DaemonClient}
         permission={buildPermission(question, following)}
         onRespond={onRespond}
         isResponding={false}
@@ -97,7 +146,27 @@ function mountCard(question: Record<string, unknown>, following: Record<string, 
     if (!response || response.behavior !== "allow") throw new Error("card did not submit");
     return (response.updatedInput as { answers: Record<string, string> }).answers;
   };
-  return { check, type, otherInput, submit, submittedAnswers, view, onRespond };
+  const clickButton = async (name: string) => {
+    await act(async () => view.getByRole("button", { name }).click());
+  };
+  const dictate = async () => {
+    await clickButton("Start voice dictation");
+    act(() => emitAudio("AAAA"));
+  };
+  const removeQuestion = () => act(() => root.render(null));
+  return {
+    check,
+    type,
+    otherInput,
+    submit,
+    submittedAnswers,
+    view,
+    onRespond,
+    clickButton,
+    client,
+    dictate,
+    removeQuestion,
+  };
 }
 
 const multiSelectQuestion = {
@@ -117,6 +186,101 @@ const singleSelectQuestion = {
 };
 
 describe("QuestionFormCard other answers", () => {
+  it("places the microphone inside the right edge of the answer field", () => {
+    const card = mountCard(singleSelectQuestion);
+    const input = card.otherInput();
+    const frame = input.parentElement!.getBoundingClientRect();
+    const mic = card.view.getByRole("button", { name: "Start voice dictation" });
+    const button = mic.getBoundingClientRect();
+    expect(button.width).toBeGreaterThan(0);
+    expect(button.left).toBeGreaterThanOrEqual(input.getBoundingClientRect().right);
+    expect(button.right).toBeLessThanOrEqual(frame.right);
+    expect(button.top).toBeGreaterThanOrEqual(frame.top);
+    expect(button.bottom).toBeLessThanOrEqual(frame.bottom);
+  });
+
+  it("inserts dictation as an editable single-select answer without submitting", async () => {
+    const card = mountCard(singleSelectQuestion);
+    card.check("Codex");
+    await card.dictate();
+    await card.clickButton("Insert transcription");
+    expect(card.otherInput().value).toBe("自定义回答");
+    expect(card.view.getByRole("radio", { name: "Codex" }).getAttribute("aria-checked")).toBe(
+      "false",
+    );
+    expect(card.onRespond).not.toHaveBeenCalled();
+    card.submit();
+    expect(card.submittedAnswers().Provider).toBe("自定义回答");
+  });
+
+  it("previews speech only on the current question and restores the draft on cancel", async () => {
+    const card = mountCard(singleSelectQuestion, [multiSelectQuestion]);
+    card.type("保留");
+    await card.dictate();
+    act(() => card.client.preview("临时文字"));
+    expect(card.otherInput().value).toBe("保留 临时文字");
+    expect(card.otherInput().readOnly).toBe(true);
+    await card.clickButton("Next");
+    act(() => card.view.getByTestId("question-form-question-nav-2").click());
+    expect(card.otherInput().value).toBe("保留 临时文字");
+    stopCapture.mockImplementationOnce(async () => emitAudio("AAAA"));
+    await card.clickButton("Cancel dictation");
+    expect(card.client.cancelDictationStream).toHaveBeenCalledOnce();
+    expect(card.client.startDictationStream).toHaveBeenCalledOnce();
+    expect(card.otherInput().value).toBe("保留");
+    expect(card.otherInput().readOnly).toBe(false);
+    expect(card.onRespond).not.toHaveBeenCalled();
+  });
+
+  it("replaces the preview once and preserves typed text and checked options", async () => {
+    const card = mountCard(multiSelectQuestion);
+    card.check("Apple");
+    card.type("已有文字");
+    await card.dictate();
+    act(() => card.client.preview("自定义"));
+    await card.clickButton("Insert transcription");
+    expect(card.otherInput().value).toBe("已有文字 自定义回答");
+    card.submit();
+    expect(card.submittedAnswers().Fruits).toBe("Apple, 已有文字 自定义回答");
+  });
+
+  it("cancels the recording if the question is removed remotely", async () => {
+    const card = mountCard(singleSelectQuestion);
+    await card.dictate();
+    card.removeQuestion();
+    expect(card.client.cancelDictationStream).toHaveBeenCalledOnce();
+    expect(card.onRespond).not.toHaveBeenCalled();
+  });
+
+  it("releases the microphone if permission arrives after the question disappears", async () => {
+    const card = mountCard(singleSelectQuestion);
+    let grant!: () => void;
+    const permission = new Promise<void>((resolve) => {
+      grant = resolve;
+    });
+    startCapture.mockReturnValueOnce(permission);
+    await card.clickButton("Start voice dictation");
+    card.removeQuestion();
+    stopCapture.mockClear();
+    await act(async () => grant());
+    expect(stopCapture).toHaveBeenCalledOnce();
+    expect(card.client.startDictationStream).not.toHaveBeenCalled();
+  });
+
+  it("keeps a free-text draft when transcription is empty and allows retry", async () => {
+    const card = mountCard({ question: "Why?", header: "Reason", options: [] });
+    card.type("说明");
+    card.client.finishDictationStream.mockResolvedValueOnce({ text: "" });
+    await card.dictate();
+    await card.clickButton("Insert transcription");
+    expect(card.otherInput().value).toBe("说明");
+    expect(card.view.getByText(/No transcription was returned/)).toBeTruthy();
+    await card.clickButton("Retry dictation");
+    expect(card.otherInput().value).toBe("说明 自定义回答");
+    card.submit();
+    expect(card.submittedAnswers().Reason).toBe("说明 自定义回答");
+  });
+
   it("keeps the Other field's focus ring inside the scrollable question body", () => {
     const card = mountCard(singleSelectQuestion);
     const input = card.otherInput();

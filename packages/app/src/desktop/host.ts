@@ -48,6 +48,7 @@ export interface DesktopDialogAskWithCheckboxResult {
 }
 
 export interface DesktopDialogBridge {
+  captureScreen?: () => Promise<Uint8Array | null>;
   ask?: (message: string, options?: DesktopDialogAskOptions) => Promise<boolean>;
   askWithCheckbox?: (
     message: string,

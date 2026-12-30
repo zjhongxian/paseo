@@ -234,6 +234,7 @@ export const fr: TranslationResources = {
       exitFullscreen: "Quitter le plein écran",
       focusHint: "{{shortcut}} pour saisir",
       addAttachment: "Ajouter une pièce jointe",
+      screenshot: "Faire une capture d’écran",
       interruptAgent: "Interrompre l’agent",
       queueMessage: "Mettre le message en file d’attente",
       sendAndInterrupt: "Envoyer et interrompre",
@@ -318,6 +319,7 @@ export const fr: TranslationResources = {
       noClipboardImage:
         "Aucune image dans le presse-papiers. Essayez de coller depuis votre clavier.",
       pasteImageFailed: "Impossible de coller l’image",
+      screenshotFailed: "Impossible de capturer ou de joindre l’image. Réessayez.",
       fileTooLarge: "{{fileName}} est trop volumineux (maximum {{size}})",
     },
     providerSwitch: {

@@ -233,6 +233,7 @@ export const ja: TranslationResources = {
       exitFullscreen: "全画面表示を終了",
       focusHint: "{{shortcut}}でフォーカス",
       addAttachment: "添付ファイルを追加",
+      screenshot: "スクリーンショットを撮る",
       interruptAgent: "エージェントを中断",
       queueMessage: "メッセージをキューに追加",
       sendAndInterrupt: "送信して中断",
@@ -317,6 +318,8 @@ export const ja: TranslationResources = {
       noClipboardImage:
         "現在のクリップボードに画像がありません。キーボードから貼り付けてみてください。",
       pasteImageFailed: "画像を貼り付けられませんでした",
+      screenshotFailed:
+        "スクリーンショットの撮影または添付に失敗しました。もう一度お試しください。",
       fileTooLarge: "{{fileName}}が大きすぎます（最大{{size}}）",
     },
     providerSwitch: {
