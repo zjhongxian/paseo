@@ -113,6 +113,11 @@ Built-in plugins ship from `plugins/<id>/`, with `paseo-plugin.json`, `index.ser
 `packages/server/src/server/plugins/builtin/index.ts`; the workspace, build copy, and CI
 checks cover that registry. Unlisted directories do not load.
 
+The [script buttons](../plugins/script-buttons/README.md) built-in adds workspace header
+actions and a Command Center entry. It loads by default, even with external plugins disabled.
+Workspaces share the project's local `.paseo/script-buttons.json` but run commands in their own
+directories. Opening a workspace does not run a configured command.
+
 The `worktree-include` built-in copies gitignored files selected by
 [`.worktreeinclude`](../public-docs/worktrees.md#copy-local-files-with-worktreeinclude)
 before setup and agents, through `worktree.create.after`.

@@ -78,6 +78,39 @@ test("listed client bundle is published while plugins are disabled; unlisted dir
   }
 }, 60_000);
 
+test("script buttons are available without enabling or installing external plugins", async () => {
+  const id = "script-buttons";
+  const daemon = await createTestPaseoDaemon({
+    daemonVersion: "0.22.3",
+    pluginsEnabled: false,
+    builtinPlugins: new BuiltinPluginLoader(
+      undefined,
+      builtinPlugins.filter((item) => item === id),
+    ),
+  });
+  const client = new DaemonClient({
+    url: `ws://127.0.0.1:${daemon.port}/ws`,
+    appVersion: "0.22.3",
+  });
+  try {
+    await client.connect();
+    expect(await client.listPlugins()).toEqual([]);
+    const plugin = (await client.getPluginCatalog()).find((item) => item.id === id);
+    expect(plugin?.clientBundle).toBeTruthy();
+    const opened = await client.openProject(daemon.workDir);
+    if (!opened.workspace) throw new Error(opened.error ?? "Workspace did not open");
+    const workspaceId = opened.workspace.id;
+    expect(await client.invokePluginRpc(id, "buttons.read", { workspaceId })).toMatchObject({
+      workspaceId,
+      buttons: [],
+      revision: "new",
+    });
+  } finally {
+    await client.close();
+    await daemon.close();
+  }
+}, 60_000);
+
 test("a repeated catalog fetch leaves out the client bundle the client already holds", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "paseo-builtin-catalog-cache-"));
   roots.push(root);

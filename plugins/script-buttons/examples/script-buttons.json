@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "buttons": [
+    {
+      "id": "debug",
+      "label": "Debug",
+      "icon": "bug",
+      "mode": "background",
+      "action": {
+        "type": "file",
+        "path": "build-debug.cmd",
+        "args": ["--no-pause"]
+      }
+    },
+    {
+      "id": "release",
+      "label": "Release",
+      "icon": "rocket-orange",
+      "mode": "terminal",
+      "action": {
+        "type": "file",
+        "path": "build-release.cmd",
+        "args": ["--no-pause"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "script-buttons",
+  "name": "脚本按钮",
+  "description": "按项目管理一键编译、启动和测试按钮。",
+  "requirements": {
+    "paseo": ">=0.22.3"
+  }
+}
