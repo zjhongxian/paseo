@@ -3272,6 +3272,18 @@ Every panel receives `PluginPanelProps<Params>` with `theme`, `host`, `layout`, 
 - **`tab.state`** is panel-owned, opaque persisted JSON (never passed to `workspaceLayout.open`), preserved across in-place `params` updates, `revision` bumps, and app reloads. `tab.id` is the tab's ID in the [workspace layout](#workspace-layout). It requires Paseo 0.19.0 or later.
 - **`openScreen({ screenId, params })`** opens one of this plugin's screens on the panel's host; unknown screen IDs throw. `openScreen` on panels requires a Paseo app newer than 0.19.1; set [`requirements.app`](#requirements) or check `typeof openScreen === "function"` on older apps.
 
+Workspace panels on Windows desktop can call `props.pickWorkspaceFile?.({ title, filters })`
+from a user action when connected to the local daemon. The native dialog opens at the project
+root, falling back to the workspace directory for a projectless workspace. It selects a single
+file. Each optional filter has a `name` and an `extensions` array
+such as `["cmd", "ps1"]`. A selection returns `{ kind: "selected", path }` with a slash-separated
+path relative to the closest matching project or workspace root. Cancellation returns
+`{ kind: "cancelled" }` and a path outside both roots
+returns `{ kind: "outside" }` by default. With `allowExternalPrograms: true`, the picker can also
+return the selected absolute drive path for an external Windows executable or shortcut
+(`.exe` or `.lnk`). Check that the function exists before use. Validate paths on the host before
+opening files, including the targets of symbolic links.
+
 ```tsx
 const prParams = z.object({
   prNumber: z.number(),

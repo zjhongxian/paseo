@@ -15,11 +15,13 @@ import invariant from "tiny-invariant";
 import { MarkdownOccurrenceContext } from "@/components/markdown/occurrence-context";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { BottomSafeAreaInset } from "@/components/ui/bottom-safe-area-inset";
+import { getDesktopHost } from "@/desktop/host";
+import { useIsLocalDaemon } from "@/hooks/use-is-local-daemon";
 import { usePaneContext, usePaneFocus } from "@/panels/pane-context";
 import { definePanel, type PanelDescriptor } from "@/panels/panel-registry";
 import { useHosts } from "@/runtime/host-runtime";
 import { useSessionStore } from "@/stores/session-store";
-import { useWorkspaceExists } from "@/stores/session-store-hooks";
+import { useWorkspaceExists, useWorkspaceFields } from "@/stores/session-store-hooks";
 import type { Theme } from "@/styles/theme";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
 import type { PluginWorkspaceTabTarget } from "@/workspace-tabs/model";
@@ -41,6 +43,7 @@ import {
   type ParsedPluginPanelParams,
 } from "./resolution";
 import { resolvePluginPlatform } from "../platform";
+import { createWorkspaceFilePicker } from "./pick-workspace-file";
 
 const pluginThemeMapping = (theme: Theme) => ({
   theme: toPluginTheme(theme),
@@ -68,6 +71,17 @@ function MountedPluginPanel({
   revision: number;
 }) {
   const tab = usePanelTab();
+  const local = useIsLocalDaemon(host.id);
+  const paths = useWorkspaceFields(host.id, workspaceId, (workspace) => ({
+    directory: workspace.workspaceDirectory,
+    projectRoot: workspace.projectRootPath,
+  }));
+  const directory = paths?.directory;
+  const projectRoot = paths?.projectRoot;
+  const pickWorkspaceFile = useMemo(
+    () => createWorkspaceFilePicker(getDesktopHost(), local, directory, projectRoot),
+    [local, directory, projectRoot],
+  );
   const workspaceParams = useMemo<PluginPanelTargetParams>(
     () => Object.freeze({ ...parsed.params }),
     [parsed.params],
@@ -84,6 +98,7 @@ function MountedPluginPanel({
     const props: PluginWorkspacePanelProps<PluginPanelTargetParams> = {
       // COMPAT(pluginPanelFlatProps): added in v0.13.0, remove after 2027-04-23
       context: "workspace",
+      pickWorkspaceFile,
       params: workspaceParams,
       revision,
       tab,

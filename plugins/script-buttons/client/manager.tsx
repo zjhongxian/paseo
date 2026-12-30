@@ -263,7 +263,9 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
           {data && !data.error && !data.buttons.length ? (
             <View style={styles.empty}>
               <Label>为这个项目添加第一个按钮</Label>
-              <Label muted>选择脚本文件或输入命令，保存后即可在工作区标题栏中运行。</Label>
+              <Label muted>
+                选择脚本、EXE 程序、快捷方式或输入命令，保存后即可在工作区标题栏中运行。
+              </Label>
             </View>
           ) : null}
           {rows?.map((row) => {
@@ -325,6 +327,7 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
         <Editor
           key={draft.button.id}
           workspaceId={ws}
+          pickWorkspaceFile={props.pickWorkspaceFile}
           initial={draft.button}
           busy={busy}
           problem={problem}
@@ -343,7 +346,7 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
                 <GitChoice path={gitPath} submit={saveChoice} busy={busy} cancel={close} />
               ) : (
                 <>
-                  <Label>从此项目删除「{draft.remove?.label}」？脚本文件会保留。</Label>
+                  <Label>从此项目删除「{draft.remove?.label}」？原文件会保留。</Label>
                   <Row spread>
                     <Action text="取消" onPress={close} disabled={busy} />
                     <Action text="确认删除" danger disabled={busy} onPress={confirmRemoval} />

@@ -1,4 +1,5 @@
 import { test, type TestContext } from "vitest";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -53,6 +54,70 @@ test("file mode preserves spaces and command metacharacters", async (t) => {
   assert.match(job.text, /one & two/);
   if (win) await assert.rejects(launchSpec(ws.root, { ...b.action, args: ['" & echo injected'] }));
 });
+test.runIf(win)(
+  "runs an external EXE with literal arguments and the current workspace",
+  async (t) => {
+    const { ws, jobs } = await fixture(t);
+    const b = button("exe", "");
+    b.action = {
+      type: "file",
+      path: process.execPath,
+      args: ["-e", "console.log(process.argv[1]);process.exit(9)", "a & b"],
+    };
+    await jobs.start(ws, b, noop);
+    const job = jobs.current(ws.workspaceId, b.id)!;
+    await done(job);
+    assert.equal(job.info.exit, 9);
+    assert.match(job.text, /a & b/);
+    await assert.rejects(
+      launchSpec(ws.cwd, { type: "file", path: path.join(ws.root, "external.ps1"), args: [] }),
+      /相对路径/,
+    );
+  },
+);
+test.runIf(win)(
+  "launches a real Windows shortcut with its own working directory and extra arguments",
+  async (t) => {
+    const { ws, jobs } = await fixture(t);
+    const cwd = path.join(ws.root, "worktree");
+    await fs.mkdir(cwd);
+    const link = path.join(ws.root, "我的 程序.lnk");
+    const script = path.join(ws.root, "test app.cjs");
+    await fs.writeFile(
+      script,
+      "require('node:fs').writeFileSync('result.json',JSON.stringify(process.argv.slice(2)));process.exit(12)",
+    );
+    const setup = [
+      "$ErrorActionPreference = 'Stop'",
+      "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK)",
+      "$s.TargetPath=$env:TEST_EXE",
+      "$s.WorkingDirectory=$env:TEST_ROOT",
+      "$s.Arguments=$env:TEST_ARGS",
+      "$s.WindowStyle=7",
+      "$s.Save()",
+    ].join("; ");
+    execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", setup], {
+      windowsHide: true,
+      env: {
+        ...process.env,
+        TEST_LINK: link,
+        TEST_EXE: process.execPath,
+        TEST_ROOT: ws.root,
+        TEST_ARGS: '"' + script + '" "from shortcut"',
+      },
+    });
+    const args = ["中文 参数", "a&b", 'a"b', "C:\\path with space\\", ""];
+    const b = button("lnk", "");
+    b.action = { type: "file", path: link, args };
+    await jobs.start({ ...ws, cwd }, b, noop);
+    const job = jobs.current(ws.workspaceId, b.id)!;
+    await done(job);
+    assert.equal(job.info.exit, 12, job.info.error || job.text);
+    const output = JSON.parse(await fs.readFile(path.join(ws.root, "result.json"), "utf8"));
+    assert.deepEqual(output, ["from shortcut", ...args]);
+  },
+  15000,
+);
 test("duplicate click opens details; independent buttons and workspaces run concurrently", async (t) => {
   const { jobs, ws } = await fixture(t);
   const b = button("one", 'node -e "setInterval(()=>{},1000)"');

@@ -28,7 +28,11 @@ function finish(code,error){
  shell.on('exit',()=>process.exit())
 }
 process.on('SIGINT',()=>{})
-const child=cp.spawn(task.file,task.args,{stdio:'inherit',windowsVerbatimArguments:task.windowsVerbatimArguments})
+const child=cp.spawn(task.file,task.args,{
+  stdio:'inherit',
+  env:task.env?{...process.env,...task.env}:process.env,
+  windowsVerbatimArguments:task.windowsVerbatimArguments
+})
 child.on('error',err=>finish(null,err.message))
 child.on('exit',(code,signal)=>finish(code,signal||undefined))
 `;

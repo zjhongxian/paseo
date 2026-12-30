@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
 import assert from "node:assert/strict";
@@ -86,7 +87,49 @@ try {
     path.join(directory, "say hi.cmd"),
     "@echo off\r\necho script-button-ok %~1\r\nexit /b 0\r\n",
   );
-  const buttonsConfig = { version: 1, buttons: [bg, term] };
+  const exe = {
+    ...bg,
+    id: "exe",
+    action: { type: "file", path: process.execPath, args: ["-e", "console.log('native-exe-ok')"] },
+  };
+  const shortcut = {
+    ...term,
+    id: "link",
+    action: { type: "file", path: "项目启动.lnk", args: ["追加 参数"] },
+  };
+  const fixture = path.join(home, "程序 样本.cjs");
+  await fs.writeFile(
+    fixture,
+    "require('node:fs').writeFileSync('shortcut-output.json',JSON.stringify(process.argv.slice(2)));process.exit(11)",
+  );
+  execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      [
+        "$ErrorActionPreference='Stop'",
+        "$link=(New-Object -ComObject WScript.Shell).CreateShortcut($env:TEST_LINK)",
+        "$link.TargetPath=$env:TEST_EXE",
+        "$link.WorkingDirectory=$env:TEST_DIR",
+        "$link.Arguments=$env:TEST_ARGS",
+        "$link.WindowStyle=7",
+        "$link.Save()",
+      ].join("; "),
+    ],
+    {
+      windowsHide: true,
+      env: {
+        ...process.env,
+        TEST_LINK: path.join(directory, shortcut.action.path),
+        TEST_EXE: process.execPath,
+        TEST_DIR: home,
+        TEST_ARGS: '"' + fixture + '" "stored arg"',
+      },
+    },
+  );
+  const buttonsConfig = { version: 1, buttons: [bg, term, exe, shortcut] };
   let saved = await call("save", {
     ...ctx,
     revision: state.revision,
@@ -102,7 +145,7 @@ try {
       choice: "local",
     });
   console.log("saved", saved.kind);
-  for (const button of [bg, term]) {
+  for (const button of buttonsConfig.buttons) {
     const input = { ...ctx, id: button.id, revision: saved.data.revision };
     let task = await call("run", input);
     if (task.kind === "review") task = await call("run", { ...input, confirm: true });
@@ -125,12 +168,27 @@ try {
         .ref(status.terminalId)
         .kill()
         .catch(() => {});
-    assert.equal(status.exit, button === bg ? 7 : 0);
-    assert.ok(
-      logs.join("").includes(button === bg ? "sandbox-test" : "script-button-ok hello world"),
-    );
+    if (button === shortcut) {
+      assert.equal(status.exit, 11);
+      assert.deepEqual(
+        JSON.parse(await fs.readFile(path.join(home, "shortcut-output.json"), "utf8")),
+        ["stored arg", "追加 参数"],
+      );
+    } else {
+      assert.equal(status.exit, button === bg ? 7 : 0);
+      const expected = {
+        bg: "sandbox-test",
+        term: "script-button-ok hello world",
+        exe: "native-exe-ok",
+      };
+      assert.ok(logs.join("").includes(expected[button.id]));
+    }
   }
-  assert.ok(events.some((event) => event.payload?.event?.data?.buttons?.length === 2));
+  assert.ok(
+    events.some(
+      (event) => event.payload?.event?.data?.buttons?.length === buttonsConfig.buttons.length,
+    ),
+  );
   await observer.release();
 
   assert.deepEqual((await call("read", ctx)).buttons, buttonsConfig.buttons);

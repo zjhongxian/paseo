@@ -19,6 +19,116 @@ import { pluginExecutionApprovals } from "../execution-approval";
 import { pluginRegistry } from "../registry";
 import { pluginWorkspaceLayoutSource } from "../workspace-layout";
 import { pluginPanelRegistration } from "./panel";
+import { createWorkspaceFilePicker } from "./pick-workspace-file";
+
+describe("native workspace file picker", () => {
+  it("falls back to the current worktree when there is no project root", async () => {
+    const open = vi.fn().mockResolvedValue("E:\\源码\\Work tree\\scripts\\编译 Debug.cmd");
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "e:/源码/Work tree/",
+    );
+    const filters = [{ name: "Scripts", extensions: ["cmd", "ps1"] }];
+    await expect(pick!({ title: "选择脚本文件", filters })).resolves.toEqual({
+      kind: "selected",
+      path: "scripts/编译 Debug.cmd",
+    });
+    expect(open).toHaveBeenCalledWith({
+      title: "选择脚本文件",
+      defaultPath: "e:\\源码\\Work tree\\",
+      directory: false,
+      multiple: false,
+      filters,
+    });
+  });
+
+  it("always opens at the project root, even after selecting a file in a subfolder", async () => {
+    const open = vi
+      .fn()
+      .mockResolvedValueOnce("E:\\项目\\scripts\\build.cmd")
+      .mockResolvedValueOnce("D:\\worktrees\\feature\\start.ps1");
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "D:\\worktrees\\feature",
+      "E:/项目",
+    );
+    await expect(pick!()).resolves.toEqual({ kind: "selected", path: "scripts/build.cmd" });
+    await expect(pick!()).resolves.toEqual({ kind: "selected", path: "start.ps1" });
+    expect(open.mock.calls.map(([options]) => options.defaultPath)).toEqual([
+      "E:\\项目\\",
+      "E:\\项目\\",
+    ]);
+  });
+
+  it("keeps project programs relative and only allows external EXE/LNK when requested", async () => {
+    const open = vi
+      .fn()
+      .mockResolvedValueOnce("E:\\项目\\bin\\App.exe")
+      .mockResolvedValueOnce("E:\\项目\\启动.LNK")
+      .mockResolvedValueOnce("C:\\Program Files\\App.exe")
+      .mockResolvedValueOnce("C:\\Program Files\\App.exe")
+      .mockResolvedValueOnce("D:\\桌面\\开发工具.lnk")
+      .mockResolvedValueOnce("C:\\other\\run.cmd");
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "E:\\项目",
+    );
+    const options = { allowExternalPrograms: true };
+    await expect(pick!(options)).resolves.toEqual({ kind: "selected", path: "bin/App.exe" });
+    await expect(pick!(options)).resolves.toEqual({ kind: "selected", path: "启动.LNK" });
+    await expect(pick!()).resolves.toEqual({ kind: "outside" });
+    await expect(pick!(options)).resolves.toEqual({
+      kind: "selected",
+      path: "C:\\Program Files\\App.exe",
+    });
+    await expect(pick!(options)).resolves.toEqual({
+      kind: "selected",
+      path: "D:\\桌面\\开发工具.lnk",
+    });
+    await expect(pick!(options)).resolves.toEqual({ kind: "outside" });
+  });
+
+  it("distinguishes cancellation from a selection outside the workspace", async () => {
+    const open = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce("C:\\repo-other\\build.cmd")
+      .mockResolvedValueOnce("C:\\repo\\..\\outside.cmd")
+      .mockResolvedValueOnce("D:\\repo\\build.cmd");
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "C:\\repo",
+    );
+    await expect(pick!()).resolves.toEqual({ kind: "cancelled" });
+    for (let i = 0; i < 3; i++) await expect(pick!()).resolves.toEqual({ kind: "outside" });
+  });
+
+  it("accepts extended-length Windows network paths", async () => {
+    const open = vi.fn().mockResolvedValue("\\\\host\\work\\dir\\file.ps1");
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "\\\\?\\UNC\\host\\work",
+    );
+    await expect(pick!()).resolves.toEqual({ kind: "selected", path: "dir/file.ps1" });
+  });
+
+  it("does not use a client-side picker on remote hosts or without a Windows dialog", () => {
+    const host = { platform: "win32", dialog: { open: vi.fn() } };
+    expect(createWorkspaceFilePicker(host, false, "C:\\repo")).toBeUndefined();
+    expect(createWorkspaceFilePicker(host, true, null)).toBeUndefined();
+    expect(createWorkspaceFilePicker(null, true, "C:\\repo")).toBeUndefined();
+    expect(createWorkspaceFilePicker({ platform: "win32" }, true, "C:\\repo")).toBeUndefined();
+    expect(
+      createWorkspaceFilePicker({ ...host, platform: "linux" }, true, "/repo"),
+    ).toBeUndefined();
+    expect(host.dialog.open).not.toHaveBeenCalled();
+  });
+});
 
 const SERVER_ID = "server-panel-test";
 const WORKSPACE_ID = "workspace-panel-test";

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { View } from "react-native";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { browse, ButtonSchema, type Button } from "../shared/contracts.js";
 import { choices, glyph } from "./icons.js";
 import { errorText } from "./toolbar.js";
@@ -12,6 +12,7 @@ const section = { gap: 8 };
 const filesStyle = { gap: 6 };
 export function Editor({
   workspaceId,
+  pickWorkspaceFile,
   initial,
   save,
   close,
@@ -21,6 +22,7 @@ export function Editor({
   back,
 }: {
   workspaceId: string;
+  pickWorkspaceFile?: PluginWorkspacePanelProps["pickWorkspaceFile"];
   initial: Button;
   save: (b: Button, choice?: "local" | "project") => void;
   close: () => void;
@@ -53,7 +55,7 @@ export function Editor({
           : { type: kind, text },
     });
     if (!draft.success) {
-      setError("请填写显示文字（最多 80 字）和有效的脚本路径或单行命令。");
+      setError("请填写显示文字（最多 80 字）和有效的文件路径或单行命令。");
       return;
     }
     setError("");
@@ -73,7 +75,41 @@ export function Editor({
     if (!v) cancel();
   });
   const pickIcon = useCallback(() => setPicker("icon"), []);
-  const pickFile = useCallback(() => setPicker("file"), []);
+  const [browsing, setBrowsing] = useState(false);
+  const pickFile = useHandler(async () => {
+    if (browsing || busy) return;
+    if (!pickWorkspaceFile) {
+      setPicker("file");
+      return;
+    }
+    setBrowsing(true);
+    try {
+      const result = await pickWorkspaceFile({
+        title: "选择脚本、程序或快捷方式",
+        allowExternalPrograms: true,
+        filters: [
+          {
+            name: "脚本、程序和快捷方式",
+            extensions: ["cmd", "bat", "ps1", "sh", "bash", "js", "cjs", "mjs", "py", "exe", "lnk"],
+          },
+          { name: "Windows 程序", extensions: ["exe"] },
+          { name: "Windows 快捷方式", extensions: ["lnk"] },
+          { name: "所有文件", extensions: ["*"] },
+        ],
+      });
+      if (result.kind === "cancelled") return;
+      if (result.kind === "outside") {
+        setError("请选择项目内的文件，或本机的 EXE 程序、LNK 快捷方式。");
+        return;
+      }
+      setFile(result.path);
+      setError("");
+    } catch (e) {
+      setError("无法打开系统文件选择窗口：" + errorText(e));
+    } finally {
+      setBrowsing(false);
+    }
+  });
   const useFile = useCallback(() => setKind("file"), []);
   const useCommand = useCallback(() => setKind("command"), []);
   const background = useCallback(() => setMode("background"), []);
@@ -99,7 +135,7 @@ export function Editor({
   let title = initial.label ? "编辑脚本按钮" : "新增脚本按钮";
   if (gitPath) title = "保护本地配置";
   else if (picker === "icon") title = "选择图标";
-  else if (picker === "file") title = "选择脚本文件";
+  else if (picker === "file") title = "选择脚本、程序或快捷方式";
   function body() {
     if (gitPath) return <GitChoice path={gitPath} busy={busy} submit={submit} cancel={cancel} />;
     if (picker === "icon")
@@ -132,7 +168,12 @@ export function Editor({
           </View>
         </View>
         <Row>
-          <Action text="脚本文件" icon="FileCode" selected={kind === "file"} onPress={useFile} />
+          <Action
+            text="脚本 / EXE / 快捷方式"
+            icon="FileCode"
+            selected={kind === "file"}
+            onPress={useFile}
+          />
           <Action
             text="直接输入命令"
             icon="Terminal"
@@ -145,20 +186,27 @@ export function Editor({
             <View style={pair}>
               <View style={fill}>
                 <Field
-                  title="工作区相对路径"
+                  title="文件路径"
                   value={file}
                   onChange={setFile}
                   placeholder="build-debug.cmd"
                 />
               </View>
-              <Action text="浏览" onPress={pickFile} />
+              <Action text="浏览" onPress={pickFile} disabled={busy || browsing} />
             </View>
+            {/^[a-z]:[\\/]/i.test(file) && (
+              <Label muted>已使用本机绝对路径，切换工作区后仍会打开同一个文件。</Label>
+            )}
             <Field
-              title="参数（可选，每行一个）"
+              title={
+                /\.lnk$/i.test(file)
+                  ? "追加参数（保留快捷方式已有参数，每行一个）"
+                  : "参数（可选，每行一个）"
+              }
               value={args}
               multi
               onChange={setArgs}
-              placeholder="--no-pause"
+              placeholder={/\.(exe|lnk)$/i.test(file) ? "可留空" : "--no-pause"}
             />
           </>
         ) : (
