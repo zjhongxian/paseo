@@ -12,6 +12,13 @@ function directoryPrefix(path: string): string {
   return windowsPath(path).replace(/\/+$/, "") + "/";
 }
 
+function externalPath(path: string, allowFiles = false, allowPrograms = false) {
+  return (
+    (allowFiles || (allowPrograms && /\.(exe|lnk)$/i.test(path))) &&
+    /^(?:[a-z]:\/|\/\/[^/]+\/[^/]+\/)/i.test(path) &&
+    !path.split("/").some((part) => part === ".." || part === ".")
+  );
+}
 export function createWorkspaceFilePicker(
   desktop: DesktopHostBridge | null,
   local: boolean,
@@ -29,27 +36,30 @@ export function createWorkspaceFilePicker(
   return async (options) => {
     const selected = await open({
       title: options?.title,
-      filters: options?.filters,
+      filters: options?.directory ? undefined : options?.filters,
       defaultPath: start.replaceAll("/", "\\").replace(/\\+$/, "") + "\\",
-      directory: false,
+      directory: options?.directory === true,
       multiple: false,
     });
     if (selected === null) return { kind: "cancelled" };
     if (typeof selected !== "string") throw new Error("Unexpected file picker response");
     const path = windowsPath(selected);
+    if (
+      options?.directory &&
+      roots.some((prefix) => prefix.toLowerCase() === directoryPrefix(path).toLowerCase())
+    ) {
+      return { kind: "selected", path: "." };
+    }
     const root = roots.find((prefix) => path.toLowerCase().startsWith(prefix.toLowerCase()));
     if (!root) {
-      if (
-        options?.allowExternalPrograms &&
-        /^[a-z]:\//i.test(path) &&
-        /\.(exe|lnk)$/i.test(path) &&
-        !path.split("/").some((part) => part === ".." || part === ".")
-      ) {
+      if (externalPath(path, options?.allowExternalFiles, options?.allowExternalPrograms)) {
         return { kind: "selected", path: selected };
       }
       return { kind: "outside" };
     }
-    const relative = path.slice(root.length);
+    const relative = options?.directory
+      ? path.slice(root.length).replace(/\/+$/, "")
+      : path.slice(root.length);
     if (relative.split("/").some((part) => !part || part === "." || part === "..")) {
       return { kind: "outside" };
     }

@@ -3,7 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import type { PaseoWorkspace } from "./sdk.js";
-import { ConfigSchema, type Config, type Button } from "../shared/contracts.js";
+import { ConfigSchema, StoredConfigSchema, type Config, type Button } from "../shared/contracts.js";
 import { ensureIgnored } from "./git-ignore.js";
 
 export interface Project {
@@ -73,7 +73,7 @@ export async function readConfig(root: string) {
   try {
     return {
       revision: hash(raw),
-      config: ConfigSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, ""))),
+      config: StoredConfigSchema.parse(JSON.parse(raw.replace(/^\uFEFF/, ""))),
     };
   } catch (e) {
     throw Error(relativeConfig + " 无法读取，请修复后刷新。" + message(e).slice(0, 300), {

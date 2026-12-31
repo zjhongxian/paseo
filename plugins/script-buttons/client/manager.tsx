@@ -10,6 +10,7 @@ import {
   logs,
   active,
   states,
+  modeNames,
   type Run,
   type Button,
   type Snapshot,
@@ -19,6 +20,7 @@ import { glyph } from "./icons.js";
 import { Palette, Action, Label, Row, useColors, useHandler } from "./ui.js";
 import { errorText, revealTerminal, type Toolbar, type Hint } from "./toolbar.js";
 function describe(b: Button) {
+  if (b.action.type === "folder") return b.action.path;
   return b.action.type === "file"
     ? [b.action.path, ...b.action.args.map((a) => JSON.stringify(a))].join(" ")
     : b.action.text;
@@ -28,7 +30,7 @@ function blank(): Button {
     id: "b-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 9),
     label: "",
     icon: "hammer-blue",
-    mode: "background",
+    mode: "open",
     action: { type: "file", path: "", args: [] },
   };
 }
@@ -140,7 +142,9 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
         set((prev) =>
           prev ? { ...prev, runs: [...prev.runs.filter((x) => x.id !== r.id), r] } : prev,
         );
-        if (r.terminalId && result.kind === "started" && active(r)) {
+        if (r.mode === "open" && r.state === "success") {
+          open({});
+        } else if (r.terminalId && result.kind === "started" && active(r)) {
           open({});
           revealTerminal(bar.client, ws, r);
         } else open({ runId: r.runId });
@@ -264,7 +268,7 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
             <View style={styles.empty}>
               <Label>为这个项目添加第一个按钮</Label>
               <Label muted>
-                选择脚本、EXE 程序、快捷方式或输入命令，保存后即可在工作区标题栏中运行。
+                打开文件或文件夹、执行脚本或命令，保存后即可从工作区标题栏一键使用。
               </Label>
             </View>
           ) : null}
@@ -278,7 +282,7 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
                     <Label>{b.label}</Label>
                   </Row>
                   <Label muted>
-                    {b.mode === "background" ? "后台运行" : "内置终端"}
+                    {b.action.type === "folder" ? "打开文件夹" : modeNames[b.mode]}
                     {r ? "  ·  " + states[r.state] : ""}
                   </Label>
                 </Row>
@@ -309,7 +313,12 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
                       <Action text={active(r) ? "运行详情" : "查看日志"} onPress={row.details} />
                     ) : null}
                     {!active(r) ? (
-                      <Action text="运行" icon="Play" disabled={busy} onPress={row.execute} />
+                      <Action
+                        text={b.mode === "open" ? "打开" : "运行"}
+                        icon={b.mode === "open" ? "ExternalLink" : "Play"}
+                        disabled={busy}
+                        onPress={row.execute}
+                      />
                     ) : null}
                   </Row>
                 </Row>
@@ -328,6 +337,7 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
           key={draft.button.id}
           workspaceId={ws}
           pickWorkspaceFile={props.pickWorkspaceFile}
+          externalTerminal={data?.externalTerminal ?? false}
           initial={draft.button}
           busy={busy}
           problem={problem}
@@ -360,7 +370,7 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
       );
     if (hint.review && data)
       return (
-        <Modal open title="确认外部命令" onOpenChange={dismissReview}>
+        <Modal open title="确认按钮操作" onOpenChange={dismissReview}>
           <Modal.Content>
             <Palette.Provider value={c}>
               {review && hint.version === data.revision ? (
@@ -370,11 +380,18 @@ export function Manager({ props, bar }: { props: PluginWorkspacePanelProps<Hint>
                     {props.host.label} · {data.cwd}
                   </Label>
                   <Label>
-                    {review.label}　{describe(review)}
+                    {review.label} ·{" "}
+                    {review.action.type === "folder" ? "打开文件夹" : modeNames[review.mode]}　
+                    {describe(review)}
                   </Label>
                   <Row spread>
                     <Action text="取消" onPress={cancelReview} />
-                    <Action primary text="信任并运行" disabled={busy} onPress={confirmReview} />
+                    <Action
+                      primary
+                      text={review.mode === "open" ? "信任并打开" : "信任并运行"}
+                      disabled={busy}
+                      onPress={confirmReview}
+                    />
                   </Row>
                 </>
               ) : (
@@ -496,7 +513,7 @@ function Details({
               <Icon name={statusIcon.name} color={statusIcon.color} size={16} />
               <Label>
                 {states[info.state]}
-                {info.exit != null ? " · 退出码 " + info.exit : ""}
+                {info.mode !== "open" && info.exit != null ? " · 退出码 " + info.exit : ""}
               </Label>
             </Row>
             <Label muted>{new Date(info.started).toLocaleTimeString()}</Label>
@@ -519,7 +536,12 @@ function Details({
             <Action text="关闭" onPress={close} />
             {info.terminalId && active(info) ? <Action text="查看终端" onPress={terminal} /> : null}
             {active(info) ? <Action text="停止" danger disabled={disabled} onPress={end} /> : null}
-            <Action text="重新运行" primary disabled={disabled} onPress={restart} />
+            <Action
+              text={info.mode === "open" ? "再次打开" : "重新运行"}
+              primary
+              disabled={disabled}
+              onPress={restart}
+            />
           </Row>
         </Palette.Provider>
       </Modal.Content>

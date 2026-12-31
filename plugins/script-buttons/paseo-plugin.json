@@ -1,7 +1,7 @@
 {
   "id": "script-buttons",
   "name": "脚本按钮",
-  "description": "按项目管理一键编译、启动和测试按钮。",
+  "description": "按项目配置工具栏按钮，打开文件、打开文件夹、执行脚本或执行命令。",
   "requirements": {
     "paseo": ">=0.22.3"
   }

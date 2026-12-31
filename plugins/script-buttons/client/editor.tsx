@@ -2,17 +2,58 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { View } from "react-native";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useRpc, type PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
-import { browse, ButtonSchema, type Button } from "../shared/contracts.js";
+import {
+  browse,
+  ButtonSchema,
+  type Button,
+  isScript,
+  scriptExtensions,
+} from "../shared/contracts.js";
 import { choices, glyph } from "./icons.js";
 import { errorText } from "./toolbar.js";
 import { Palette, Action, Field, Label, Row, useColors, useHandler } from "./ui.js";
 const pair = { flexDirection: "row", alignItems: "flex-end", gap: 10 } as const;
 const fill = { flex: 1 };
 const section = { gap: 8 };
+type Kind = "open" | "folder" | "file" | "command";
+function initialKind(button: Button): Kind {
+  if (button.action.type !== "file") return button.action.type;
+  return button.mode === "open" ? "open" : "file";
+}
+function existingValues(initial: Button) {
+  const { mode, action } = initial;
+  const entry = action.type === "file" ? action : undefined;
+  return {
+    file: mode === "open" ? (entry?.path ?? "") : "",
+    script: mode !== "open" ? (entry?.path ?? "") : "",
+    args: mode !== "open" ? (entry?.args.join("\n") ?? "") : "",
+    legacyArgs: mode === "open" ? (entry?.args ?? []) : [],
+    folder: action.type === "folder" ? action.path : "",
+    text: action.type === "command" ? action.text : "",
+  };
+}
+const placeholder = {
+  folder: "例如 build 或 .",
+  file: "build-debug.cmd",
+  open: "例如 MyGame.uproject",
+};
+const pickerTitles = {
+  open: "选择要打开的文件",
+  folder: "选择要打开的文件夹",
+  file: "选择脚本文件",
+  command: "",
+};
+const approvalHint = "仅支持脚本文件，EXE 和快捷方式请使用“打开文件”。";
+const runDescriptions = {
+  terminal: "打开当前工作区的终端，可交互输入。",
+  background: "留在当前页面，结束后提示结果。",
+  external: "在主机的独立终端窗口显示进度，执行结束后按任意键关闭。",
+};
 const filesStyle = { gap: 6 };
 export function Editor({
   workspaceId,
   pickWorkspaceFile,
+  externalTerminal,
   initial,
   save,
   close,
@@ -24,6 +65,7 @@ export function Editor({
   workspaceId: string;
   pickWorkspaceFile?: PluginWorkspacePanelProps["pickWorkspaceFile"];
   initial: Button;
+  externalTerminal: boolean;
   save: (b: Button, choice?: "local" | "project") => void;
   close: () => void;
   busy: boolean;
@@ -35,27 +77,47 @@ export function Editor({
   const [picker, setPicker] = useState<"icon" | "file" | null>(null);
   const [label, setLabel] = useState(initial.label),
     [icon, setIcon] = useState(initial.icon);
-  const [mode, setMode] = useState(initial.mode);
-  const [kind, setKind] = useState(initial.action.type);
-  const [file, setFile] = useState(initial.action.type === "file" ? initial.action.path : "");
-  const [args, setArgs] = useState(
-    initial.action.type === "file" ? initial.action.args.join("\n") : "",
+  const [kind, setKind] = useState<Kind>(initialKind(initial));
+  const [scriptMode, setScriptMode] = useState<Exclude<Button["mode"], "open">>(
+    initial.mode === "open" ? "background" : initial.mode,
   );
-  const [text, setText] = useState(initial.action.type === "command" ? initial.action.text : "");
+  const [commandMode, setCommandMode] = useState<"background" | "terminal">(
+    initial.mode === "terminal" ? "terminal" : "background",
+  );
+  const mode = kind === "command" ? commandMode : scriptMode;
+  const opening = kind === "open" || kind === "folder";
+  const initialValues = useMemo(() => existingValues(initial), [initial]);
+  const [file, setFile] = useState(initialValues.file),
+    [script, setScript] = useState(initialValues.script);
+  const [folder, setFolder] = useState(initialValues.folder),
+    [args, setArgs] = useState(initialValues.args),
+    [text, setText] = useState(initialValues.text);
   const [error, setError] = useState("");
+  const legacyArgs = file === initialValues.file ? initialValues.legacyArgs : [];
+  const paths = { open: file, folder, file: script, command: "" };
+  const setters = { open: setFile, folder: setFolder, file: setScript, command: setText };
+  const selectedPath = paths[kind];
+  const changePath = setters[kind];
+  function action(): Button["action"] {
+    if (kind === "folder") return { type: "folder", path: folder };
+    if (kind === "command") return { type: "command", text };
+    if (kind === "open") return { type: "file", path: file, args: legacyArgs };
+    return { type: "file", path: script, args: args === "" ? [] : args.split(/\r?\n/) };
+  }
   const submit = useHandler((choice?: "local" | "project") => {
+    if (kind === "file" && !isScript(script)) {
+      setError(approvalHint);
+      return;
+    }
     const draft = ButtonSchema.safeParse({
       id: initial.id,
       label,
       icon,
-      mode,
-      action:
-        kind === "file"
-          ? { type: kind, path: file, args: args === "" ? [] : args.split(/\r?\n/) }
-          : { type: kind, text },
+      mode: opening ? "open" : mode,
+      action: action(),
     });
     if (!draft.success) {
-      setError("请填写显示文字（最多 80 字）和有效的文件路径或单行命令。");
+      setError("请填写显示文字（最多 80 字）和有效的路径或单行命令。");
       return;
     }
     setError("");
@@ -76,6 +138,16 @@ export function Editor({
   });
   const pickIcon = useCallback(() => setPicker("icon"), []);
   const [browsing, setBrowsing] = useState(false);
+  const pickerTitle = pickerTitles[kind];
+  const selectFile = useHandler((value: string) => {
+    if (kind === "file" && !isScript(value)) {
+      setError(approvalHint);
+      return;
+    }
+    changePath(value);
+    setError("");
+    setPicker(null);
+  });
   const pickFile = useHandler(async () => {
     if (browsing || busy) return;
     if (!pickWorkspaceFile) {
@@ -85,39 +157,34 @@ export function Editor({
     setBrowsing(true);
     try {
       const result = await pickWorkspaceFile({
-        title: "选择脚本、程序或快捷方式",
-        allowExternalPrograms: true,
-        filters: [
-          {
-            name: "脚本、程序和快捷方式",
-            extensions: ["cmd", "bat", "ps1", "sh", "bash", "js", "cjs", "mjs", "py", "exe", "lnk"],
-          },
-          { name: "Windows 程序", extensions: ["exe"] },
-          { name: "Windows 快捷方式", extensions: ["lnk"] },
-          { name: "所有文件", extensions: ["*"] },
-        ],
+        title: pickerTitle,
+        directory: kind === "folder",
+        allowExternalFiles: opening,
+        filters: opening
+          ? [{ name: "所有文件", extensions: ["*"] }]
+          : [{ name: "脚本文件", extensions: scriptExtensions }],
       });
-      if (result.kind === "cancelled") return;
-      if (result.kind === "outside") {
-        setError("请选择项目内的文件，或本机的 EXE 程序、LNK 快捷方式。");
-        return;
-      }
-      setFile(result.path);
-      setError("");
+      if (result.kind === "selected") selectFile(result.path);
+      if (result.kind === "outside")
+        setError(opening ? "无法选择此路径，请检查文件位置。" : "请选择项目或工作区内的脚本。");
     } catch (e) {
-      setError("无法打开系统文件选择窗口：" + errorText(e));
+      setError("无法打开系统选择窗口：" + errorText(e));
     } finally {
       setBrowsing(false);
     }
   });
-  const useFile = useCallback(() => setKind("file"), []);
-  const useCommand = useCallback(() => setKind("command"), []);
-  const background = useCallback(() => setMode("background"), []);
-  const terminal = useCallback(() => setMode("terminal"), []);
-  const selectFile = useCallback((p: string) => {
-    setFile(p);
-    setPicker(null);
+  const selectKind = useCallback((next: Kind) => {
+    setError("");
+    setKind(next);
   }, []);
+  const useDefaultApp = useCallback(() => selectKind("open"), [selectKind]);
+  const useFolder = useCallback(() => selectKind("folder"), [selectKind]);
+  const useFile = useCallback(() => selectKind("file"), [selectKind]);
+  const useCommand = useCallback(() => selectKind("command"), [selectKind]);
+  const setMode = kind === "command" ? setCommandMode : setScriptMode;
+  const background = useCallback(() => setMode("background"), [setMode]);
+  const terminal = useCallback(() => setMode("terminal"), [setMode]);
+  const external = useCallback(() => setScriptMode("external"), []);
   const commit = useHandler(() => submit());
   const iconChoices = useMemo(
     () =>
@@ -135,7 +202,7 @@ export function Editor({
   let title = initial.label ? "编辑脚本按钮" : "新增脚本按钮";
   if (gitPath) title = "保护本地配置";
   else if (picker === "icon") title = "选择图标";
-  else if (picker === "file") title = "选择脚本、程序或快捷方式";
+  else if (picker === "file") title = pickerTitle;
   function body() {
     if (gitPath) return <GitChoice path={gitPath} busy={busy} submit={submit} cancel={cancel} />;
     if (picker === "icon")
@@ -158,7 +225,9 @@ export function Editor({
         </>
       );
     if (picker === "file")
-      return <FilePicker workspaceId={workspaceId} onSelect={selectFile} cancel={cancel} />;
+      return (
+        <FilePicker kind={kind} workspaceId={workspaceId} onSelect={selectFile} cancel={cancel} />
+      );
     return (
       <>
         <View style={pair}>
@@ -169,61 +238,76 @@ export function Editor({
         </View>
         <Row>
           <Action
-            text="脚本 / EXE / 快捷方式"
-            icon="FileCode"
-            selected={kind === "file"}
-            onPress={useFile}
+            text="打开文件"
+            icon="ExternalLink"
+            selected={kind === "open"}
+            onPress={useDefaultApp}
           />
           <Action
-            text="直接输入命令"
+            text="打开文件夹"
+            icon="FolderOpen"
+            selected={kind === "folder"}
+            onPress={useFolder}
+          />
+          <Action text="执行脚本" icon="FileCode" selected={kind === "file"} onPress={useFile} />
+          <Action
+            text="执行命令"
             icon="Terminal"
             selected={kind === "command"}
             onPress={useCommand}
           />
         </Row>
-        {kind === "file" ? (
+        {kind === "command" ? (
+          <Field title="命令" value={text} onChange={setText} placeholder="npm run dev" />
+        ) : (
           <>
             <View style={pair}>
               <View style={fill}>
                 <Field
-                  title="文件路径"
-                  value={file}
-                  onChange={setFile}
-                  placeholder="build-debug.cmd"
+                  title={kind === "folder" ? "文件夹路径" : "文件路径"}
+                  value={selectedPath}
+                  onChange={changePath}
+                  placeholder={placeholder[kind]}
                 />
               </View>
               <Action text="浏览" onPress={pickFile} disabled={busy || browsing} />
             </View>
-            {/^[a-z]:[\\/]/i.test(file) && (
-              <Label muted>已使用本机绝对路径，切换工作区后仍会打开同一个文件。</Label>
+            {/^(?:[a-z]:[\\/]|[\\/]{2})/i.test(selectedPath) && opening && (
+              <Label muted>已使用本机绝对路径，切换工作区后仍指向相同位置。</Label>
             )}
-            <Field
-              title={
-                /\.lnk$/i.test(file)
-                  ? "追加参数（保留快捷方式已有参数，每行一个）"
-                  : "参数（可选，每行一个）"
-              }
-              value={args}
-              multi
-              onChange={setArgs}
-              placeholder={/\.(exe|lnk)$/i.test(file) ? "可留空" : "--no-pause"}
-            />
+            {kind === "open" && (
+              <Label muted>使用项目所在主机的系统默认应用打开，支持任意文件类型。</Label>
+            )}
+            {kind === "open" && legacyArgs.length > 0 && (
+              <Label muted>已保留原按钮参数：{JSON.stringify(legacyArgs)}</Label>
+            )}
+            {kind === "folder" && (
+              <Label muted>用系统文件管理器打开。填写 . 可打开当前工作区根目录。</Label>
+            )}
+            {kind === "file" && (
+              <Field
+                title="参数（可选，每行一个）"
+                value={args}
+                multi
+                onChange={setArgs}
+                placeholder="--no-pause"
+              />
+            )}
           </>
-        ) : (
-          <Field title="命令" value={text} onChange={setText} placeholder="npm run dev" />
         )}
-        <View style={section}>
-          <Label>运行方式</Label>
-          <Row>
-            <Action text="后台运行" selected={mode === "background"} onPress={background} />
-            <Action text="内置终端" selected={mode === "terminal"} onPress={terminal} />
-          </Row>
-          <Label muted>
-            {mode === "terminal"
-              ? "打开当前工作区的终端，可交互输入。"
-              : "留在当前页面，结束后提示结果。"}
-          </Label>
-        </View>
+        {!opening && (
+          <View style={section}>
+            <Label>运行方式</Label>
+            <Row>
+              <Action text="后台运行" selected={mode === "background"} onPress={background} />
+              <Action text="内置终端" selected={mode === "terminal"} onPress={terminal} />
+              {kind === "file" && externalTerminal && (
+                <Action text="独立终端" selected={mode === "external"} onPress={external} />
+              )}
+            </Row>
+            <Label muted>{runDescriptions[mode]}</Label>
+          </View>
+        )}
         <View style={preview}>
           <Row>
             <Label muted>按钮预览</Label>
@@ -275,11 +359,13 @@ export function GitChoice({
   );
 }
 function FilePicker({
+  kind,
   workspaceId,
   onSelect,
   cancel,
 }: {
   workspaceId: string;
+  kind: Kind;
   onSelect: (s: string) => void;
   cancel: () => void;
 }) {
@@ -309,9 +395,15 @@ function FilePicker({
   }, [dir, load, workspaceId]);
   const up = useCallback(() => setDir((d) => d.split("/").slice(0, -1).join("/")), []),
     more = useCallback(() => setCount((n) => n + 60), []);
+  const chooseDirectory = useCallback(() => onSelect(dir || "."), [dir, onSelect]);
   const matches = useMemo(
-    () => files?.filter((f) => f.name.toLowerCase().includes(query.toLowerCase())),
-    [files, query],
+    () =>
+      files?.filter(
+        (f) =>
+          (f.dir || kind === "open" || (kind === "file" && isScript(f.name))) &&
+          f.name.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [files, query, kind],
   );
   const visible = useMemo(
     () =>
@@ -333,6 +425,14 @@ function FilePicker({
         <Action text="取消" onPress={cancel} />
       </Row>
       <Label muted>工作区 / {dir}</Label>
+      {kind === "folder" && (
+        <Action
+          primary
+          text="选择此文件夹"
+          disabled={!files || !!error}
+          onPress={chooseDirectory}
+        />
+      )}
       <Field title="筛选文件和目录" value={query} onChange={setQuery} />
       {error && <Label danger>{error}</Label>}
       {!error && !matches && <Label>读取中…</Label>}

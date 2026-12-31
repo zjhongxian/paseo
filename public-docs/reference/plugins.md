@@ -3276,12 +3276,12 @@ Workspace panels on Windows desktop can call `props.pickWorkspaceFile?.({ title,
 from a user action when connected to the local daemon. The native dialog opens at the project
 root, falling back to the workspace directory for a projectless workspace. It selects a single
 file. Each optional filter has a `name` and an `extensions` array
-such as `["cmd", "ps1"]`. A selection returns `{ kind: "selected", path }` with a slash-separated
+such as `["cmd", "ps1"]`. Pass `directory: true` to select a folder instead. The dialog ignores file filters in that mode and returns `.` for the root. A selection returns `{ kind: "selected", path }` with a slash-separated
 path relative to the closest matching project or workspace root. Cancellation returns
 `{ kind: "cancelled" }` and a path outside both roots
 returns `{ kind: "outside" }` by default. With `allowExternalPrograms: true`, the picker can also
 return the selected absolute drive path for an external Windows executable or shortcut
-(`.exe` or `.lnk`). Check that the function exists before use. Validate paths on the host before
+(`.exe` or `.lnk`). Use `allowExternalFiles: true` to let the user select any file outside those roots and return its absolute path, including files without an extension. Check that the function exists before use. Validate paths on the host before
 opening files, including the targets of symbolic links.
 
 ```tsx

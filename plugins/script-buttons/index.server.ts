@@ -50,11 +50,12 @@ export default function contribute(server: PluginServerContext) {
   });
   async function snapshot(ws: Project): Promise<Snapshot> {
     const runs = jobs.all(ws.workspaceId).map((j) => Object.assign({}, j.info));
+    const externalTerminal = process.platform === "win32";
     try {
       const { revision, config } = await readConfig(ws.root);
-      return { ...ws, revision, buttons: config.buttons, runs };
+      return { ...ws, revision, buttons: config.buttons, runs, externalTerminal };
     } catch (e) {
-      return { ...ws, revision: "invalid", buttons: [], runs, error: message(e) };
+      return { ...ws, revision: "invalid", buttons: [], runs, error: message(e), externalTerminal };
     }
   }
   server.handle(read, async ({ workspaceId }, { paseo }) =>

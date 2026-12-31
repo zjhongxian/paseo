@@ -87,14 +87,11 @@ try {
     path.join(directory, "say hi.cmd"),
     "@echo off\r\necho script-button-ok %~1\r\nexit /b 0\r\n",
   );
-  const exe = {
-    ...bg,
-    id: "exe",
-    action: { type: "file", path: process.execPath, args: ["-e", "console.log('native-exe-ok')"] },
-  };
+  const folder = { ...bg, id: "folder", mode: "open", action: { type: "folder", path: "." } };
   const shortcut = {
     ...term,
     id: "link",
+    mode: "open",
     action: { type: "file", path: "项目启动.lnk", args: ["追加 参数"] },
   };
   const fixture = path.join(home, "程序 样本.cjs");
@@ -129,7 +126,19 @@ try {
       },
     },
   );
-  const buttonsConfig = { version: 1, buttons: [bg, term, exe, shortcut] };
+  const open = {
+    ...shortcut,
+    id: "open",
+    mode: "open",
+    action: { ...shortcut.action, args: [] },
+  };
+  const unreal = {
+    ...open,
+    id: "unreal",
+    action: { type: "file", path: "示例.uproject", args: [] },
+  };
+  // Verify round-tripping .uproject without opening an editor on the test machine.
+  const buttonsConfig = { version: 1, buttons: [bg, term, folder, shortcut, open, unreal] };
   let saved = await call("save", {
     ...ctx,
     revision: state.revision,
@@ -146,6 +155,7 @@ try {
     });
   console.log("saved", saved.kind);
   for (const button of buttonsConfig.buttons) {
+    if (button === unreal || button === folder) continue;
     const input = { ...ctx, id: button.id, revision: saved.data.revision };
     let task = await call("run", input);
     if (task.kind === "review") task = await call("run", { ...input, confirm: true });
@@ -168,18 +178,27 @@ try {
         .ref(status.terminalId)
         .kill()
         .catch(() => {});
-    if (button === shortcut) {
-      assert.equal(status.exit, 11);
+    if (button === open) {
+      assert.equal(status.state, "success");
+      assert.equal(status.terminalId, undefined);
+      const output = path.join(home, "shortcut-output.json");
+      for (let i = 0; i < 50 && !(await fs.stat(output).catch(() => null)); i++) await sleep(100);
+      assert.deepEqual(JSON.parse(await fs.readFile(output, "utf8")), ["stored arg"]);
+      assert.ok(logs.join("").includes("系统默认应用"));
+    } else if (button === shortcut) {
+      assert.equal(status.exit, 0);
+      const output = path.join(home, "shortcut-output.json");
+      for (let i = 0; i < 50 && !(await fs.stat(output).catch(() => null)); i++) await sleep(100);
       assert.deepEqual(
         JSON.parse(await fs.readFile(path.join(home, "shortcut-output.json"), "utf8")),
         ["stored arg", "追加 参数"],
       );
+      await fs.unlink(path.join(home, "shortcut-output.json"));
     } else {
       assert.equal(status.exit, button === bg ? 7 : 0);
       const expected = {
         bg: "sandbox-test",
         term: "script-button-ok hello world",
-        exe: "native-exe-ok",
       };
       assert.ok(logs.join("").includes(expected[button.id]));
     }

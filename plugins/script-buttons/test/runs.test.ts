@@ -6,9 +6,9 @@ import path from "node:path";
 import os from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { PaseoApi } from "../server/sdk.js";
-import { active, type Button } from "../shared/contracts.js";
+import { active, ButtonSchema, StoredConfigSchema, type Button } from "../shared/contracts.js";
 import { Job, Jobs } from "../server/runs.js";
-import { launchSpec } from "../server/launch.js";
+import { defaultAppSpec, launchSpec } from "../server/launch.js";
 const win = process.platform === "win32";
 const noop = {} as PaseoApi;
 function button(id: string, text: string): Button {
@@ -28,6 +28,40 @@ async function done(job: Job) {
   for (let i = 0; i < 120 && active(job.info); i++) await sleep(60);
   assert.ok(!active(job.info));
 }
+test("default application mode only accepts a file and preserves existing modes", () => {
+  const b = button("open", "echo ok");
+  assert.ok(ButtonSchema.safeParse(b).success);
+  assert.ok(!ButtonSchema.safeParse({ ...b, mode: "open" }).success);
+  const file = { ...b, mode: "open", action: { type: "file", path: "游戏.uproject", args: [] } };
+  assert.ok(ButtonSchema.safeParse(file).success);
+  assert.ok(
+    !ButtonSchema.safeParse({ ...file, action: { ...file.action, args: ["unexpected"] } }).success,
+  );
+});
+test("default application mode treats every filename as data, including Unreal project paths", async (t) => {
+  const { ws } = await fixture(t);
+  const cwd = path.join(ws.root, "worktree");
+  await fs.mkdir(cwd);
+  for (const name of ["城市场景 & Debug.uproject", "sample.other-type", "README", "test.cmd"]) {
+    const target = path.join(cwd, name);
+    await fs.writeFile(target, "fixture");
+    const spec = await defaultAppSpec(cwd, name);
+    const resolved = await fs.realpath(target);
+    if (win) {
+      assert.equal(spec.env?.PASEO_BUTTON_FILE, resolved);
+      assert.match(spec.args.at(-1)!, /UseShellExecute = \$true/);
+      assert.ok(!spec.args.join(" ").includes(name));
+      assert.ok(!spec.args.join(" ").includes("WaitForExit"));
+    } else assert.deepEqual(spec.args, [resolved]);
+  }
+  const external = path.join(ws.root, "outside.uproject");
+  await fs.writeFile(external, "fixture");
+  const spec = await defaultAppSpec(cwd, external);
+  assert.equal(spec.env?.PASEO_BUTTON_FILE ?? spec.args[0], external);
+  await assert.rejects(defaultAppSpec(cwd, ws.root), /目录/);
+  await assert.rejects(defaultAppSpec(cwd, "../outside.uproject"));
+  await assert.rejects(defaultAppSpec(cwd, "missing.uproject"));
+});
 test("exit code and captured output from fast commands", async (t) => {
   const { ws, jobs } = await fixture(t);
   const b = button("fast", "echo stdout && echo error 1>&2 && " + (win ? "exit /b 7" : "exit 7"));
@@ -54,27 +88,61 @@ test("file mode preserves spaces and command metacharacters", async (t) => {
   assert.match(job.text, /one & two/);
   if (win) await assert.rejects(launchSpec(ws.root, { ...b.action, args: ['" & echo injected'] }));
 });
-test.runIf(win)(
-  "runs an external EXE with literal arguments and the current workspace",
-  async (t) => {
-    const { ws, jobs } = await fixture(t);
-    const b = button("exe", "");
-    b.action = {
-      type: "file",
-      path: process.execPath,
-      args: ["-e", "console.log(process.argv[1]);process.exit(9)", "a & b"],
-    };
-    await jobs.start(ws, b, noop);
-    const job = jobs.current(ws.workspaceId, b.id)!;
-    await done(job);
-    assert.equal(job.info.exit, 9);
-    assert.match(job.text, /a & b/);
-    await assert.rejects(
-      launchSpec(ws.cwd, { type: "file", path: path.join(ws.root, "external.ps1"), args: [] }),
-      /相对路径/,
-    );
-  },
-);
+test("only scripts can use an independent terminal and program paths cannot be executed as scripts", async (t) => {
+  const { ws } = await fixture(t);
+  for (const name of ["external.exe", "其他.LNK", "text.txt", "README", "test.uproject"]) {
+    const action = { type: "file" as const, path: name, args: [] };
+    for (const mode of ["terminal", "background", "external"])
+      assert.equal(
+        ButtonSchema.safeParse({ ...button("script", ""), mode, action }).success,
+        false,
+      );
+    await assert.rejects(launchSpec(ws.root, action), /仅支持脚本/);
+  }
+  assert.equal(
+    ButtonSchema.safeParse({ ...button("cmd", "echo hi"), mode: "external" }).success,
+    false,
+  );
+  assert.equal(
+    ButtonSchema.safeParse({
+      ...button("script", ""),
+      mode: "external",
+      action: { type: "file", path: "build.CMD", args: [] },
+    }).success,
+    true,
+  );
+});
+test("open folder accepts roots and real subfolders but not a file", async (t) => {
+  const { ws } = await fixture(t);
+  const dir = path.join(ws.root, "输出 目录");
+  await fs.mkdir(dir);
+  await fs.writeFile(path.join(dir, "example.txt"), "hi");
+  for (const selected of [".", "输出 目录", dir]) {
+    const spec = await defaultAppSpec(ws.cwd, selected, true);
+    const expected = path.isAbsolute(selected)
+      ? dir
+      : await fs.realpath(path.resolve(ws.root, selected));
+    assert.equal(spec.env?.PASEO_BUTTON_FILE ?? spec.args[0], expected);
+  }
+  await assert.rejects(defaultAppSpec(ws.root, "输出 目录/example.txt", true));
+  const b = { ...button("folder", ""), mode: "open", action: { type: "folder", path: "." } };
+  assert.ok(ButtonSchema.safeParse(b).success);
+  assert.ok(!ButtonSchema.safeParse({ ...b, mode: "background" }).success);
+});
+test("old EXE and LNK configurations load under open file and preserve arguments", () => {
+  const buttons = ["a.exe", "C:/Tools/demo.LNK"].map((file, i) => ({
+    id: "old" + i,
+    label: "程序",
+    icon: "play",
+    mode: "background",
+    action: { type: "file", path: file, args: ["--debug"] },
+  }));
+  const parsed = StoredConfigSchema.parse({ version: 1, buttons });
+  for (const [i, b] of parsed.buttons.entries()) {
+    assert.equal(b.mode, "open");
+    assert.deepEqual(b.action, buttons[i].action);
+  }
+});
 test.runIf(win)(
   "launches a real Windows shortcut with its own working directory and extra arguments",
   async (t) => {
@@ -109,10 +177,17 @@ test.runIf(win)(
     const args = ["中文 参数", "a&b", 'a"b', "C:\\path with space\\", ""];
     const b = button("lnk", "");
     b.action = { type: "file", path: link, args };
+    b.mode = "open";
     await jobs.start({ ...ws, cwd }, b, noop);
     const job = jobs.current(ws.workspaceId, b.id)!;
     await done(job);
-    assert.equal(job.info.exit, 12, job.info.error || job.text);
+    assert.equal(job.info.exit, 0, job.info.error || job.text);
+    for (
+      let i = 0;
+      i < 40 && !(await fs.stat(path.join(ws.root, "result.json")).catch(() => null));
+      i++
+    )
+      await sleep(100);
     const output = JSON.parse(await fs.readFile(path.join(ws.root, "result.json"), "utf8"));
     assert.deepEqual(output, ["from shortcut", ...args]);
   },

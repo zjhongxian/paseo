@@ -3,8 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { PaseoApi } from "./sdk.js";
 import type { Button, Run } from "../shared/contracts.js";
 import { active } from "../shared/contracts.js";
-import { launchSpec, startBackground, terminate } from "./launch.js";
-import { openTerminal } from "./terminal.js";
+import { launchSpec, openWithDefaultApp, startBackground, terminate } from "./launch.js";
+import { openExternalTerminal, openTerminal } from "./terminal.js";
 import { message, type Project } from "./projects.js";
 
 const limit = 1024 * 1024;
@@ -108,7 +108,30 @@ export class Job {
   }
   async start(ws: Project, b: Button, paseo: PaseoApi) {
     try {
+      if (b.mode === "open") {
+        if (b.action.type === "command") throw Error("请选择文件或文件夹");
+        await openWithDefaultApp(
+          ws.cwd,
+          b.action.path,
+          b.action.type === "folder",
+          b.action.type === "file" ? b.action.args : [],
+        );
+        this.append("已交给系统默认应用打开：" + b.action.path);
+        this.finish(0);
+        return;
+      }
+      if (b.mode === "external" && b.action.type !== "file") throw Error("独立终端仅用于执行脚本");
       const spec = await launchSpec(ws.cwd, b.action);
+      if (b.mode === "external") {
+        const window = await openExternalTerminal(ws.cwd, b.label, spec);
+        this.cancel = async () => {
+          await window.stop();
+          this.finish(null);
+        };
+        this.update("running");
+        void this.monitorExternal(window);
+        return;
+      }
       if (b.mode === "background") {
         const child = startBackground(spec, ws.cwd);
         for (const out of [child.stdout, child.stderr]) {
@@ -134,6 +157,23 @@ export class Job {
       }
     } catch (e) {
       this.finish(null, message(e));
+    }
+  }
+  private async monitorExternal(window: Awaited<ReturnType<typeof openExternalTerminal>>) {
+    try {
+      while (!this.closed) {
+        const { text, result } = await window.poll();
+        this.append(text, true);
+        if (result) {
+          this.finish(result.code, result.error);
+          break;
+        }
+        await sleep(350);
+      }
+    } catch (e) {
+      this.finish(null, message(e));
+    } finally {
+      await window.cleanup();
     }
   }
   private async checkTerminal(t: Awaited<ReturnType<typeof openTerminal>>) {

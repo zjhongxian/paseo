@@ -22,6 +22,33 @@ import { pluginPanelRegistration } from "./panel";
 import { createWorkspaceFilePicker } from "./pick-workspace-file";
 
 describe("native workspace file picker", () => {
+  it("selects the project root, nested folders and external directories without file filters", async () => {
+    const open = vi
+      .fn()
+      .mockResolvedValueOnce("E:\\项目")
+      .mockResolvedValueOnce("E:\\项目\\build\\输出\\")
+      .mockResolvedValueOnce("D:\\外部资料")
+      .mockResolvedValueOnce(null);
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "E:\\项目",
+    )!;
+    const options = { directory: true, allowExternalFiles: true };
+    await expect(pick(options)).resolves.toEqual({ kind: "selected", path: "." });
+    await expect(pick(options)).resolves.toEqual({ kind: "selected", path: "build/输出" });
+    await expect(pick(options)).resolves.toEqual({ kind: "selected", path: "D:\\外部资料" });
+    await expect(pick(options)).resolves.toEqual({ kind: "cancelled" });
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        directory: true,
+        multiple: false,
+        defaultPath: "E:\\项目\\",
+        filters: undefined,
+      }),
+    );
+  });
+
   it("falls back to the current worktree when there is no project root", async () => {
     const open = vi.fn().mockResolvedValue("E:\\源码\\Work tree\\scripts\\编译 Debug.cmd");
     const pick = createWorkspaceFilePicker(
@@ -89,6 +116,39 @@ describe("native workspace file picker", () => {
       path: "D:\\桌面\\开发工具.lnk",
     });
     await expect(pick!(options)).resolves.toEqual({ kind: "outside" });
+  });
+
+  it("lets the default app open arbitrary files without an extension allowlist", async () => {
+    const open = vi
+      .fn()
+      .mockResolvedValueOnce("E:\\项目\\Game\\示例.uproject")
+      .mockResolvedValueOnce("D:\\其他项目\\A & B.unknown")
+      .mockResolvedValueOnce("D:\\其他项目\\README")
+      .mockResolvedValueOnce("D:\\其他项目\\README")
+      .mockResolvedValueOnce(null);
+    const pick = createWorkspaceFilePicker(
+      { platform: "win32", dialog: { open } },
+      true,
+      "E:\\项目",
+    )!;
+    const options = {
+      allowExternalFiles: true,
+      filters: [{ name: "所有文件", extensions: ["*"] }],
+    };
+    await expect(pick(options)).resolves.toEqual({ kind: "selected", path: "Game/示例.uproject" });
+    await expect(pick(options)).resolves.toEqual({
+      kind: "selected",
+      path: "D:\\其他项目\\A & B.unknown",
+    });
+    await expect(pick(options)).resolves.toEqual({
+      kind: "selected",
+      path: "D:\\其他项目\\README",
+    });
+    await expect(pick()).resolves.toEqual({ kind: "outside" });
+    await expect(pick(options)).resolves.toEqual({ kind: "cancelled" });
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ defaultPath: "E:\\项目\\", filters: options.filters }),
+    );
   });
 
   it("distinguishes cancellation from a selection outside the workspace", async () => {

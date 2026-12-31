@@ -290,9 +290,13 @@ export interface PluginWorkspacePanelProps<
   /** Opens at the project root. Returns a path relative to the project or workspace directory. */
   readonly pickWorkspaceFile?: (options?: {
     title?: string;
+    /** Select a directory instead of a file. The workspace root is returned as ".". */
+    directory?: boolean;
     filters?: Array<{ name: string; extensions: string[] }>;
     /** Permit a selected Windows .exe or .lnk outside the workspace, returning its absolute path. */
     allowExternalPrograms?: boolean;
+    /** Allow any explicitly selected file outside the project, returning its absolute path. */
+    allowExternalFiles?: boolean;
   }) => Promise<{ kind: "selected"; path: string } | { kind: "outside" } | { kind: "cancelled" }>;
   // COMPAT(pluginPanelFlatProps): added in v0.13.0, remove after 2027-04-23
   /** @deprecated Use the panel registration to select the context. */
