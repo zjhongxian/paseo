@@ -820,13 +820,22 @@ describe("evaluatePluginClientBundle", () => {
         function Item() { return null; }
         const remove = plugin.addComposerItem({ id: "flag", Component: Item });
         remove();
-        plugin.addComposerItem({ id: "flag", Component: Item });
+        plugin.addComposerItem({ id: "flag", Component: Item, startQuestionDictation: () => () => {} });
       `),
     );
     expect(plugin.composerItems.map((item) => item.id)).toEqual(["flag"]);
+    expect(plugin.composerItems[0].startQuestionDictation).toBeTypeOf("function");
   });
 
   it("rejects duplicate and non-component composer items", () => {
+    expect(() =>
+      evaluatePluginClientBundle(
+        "review",
+        bundle(
+          `plugin.addComposerItem({ id: "flag", Component: () => null, startQuestionDictation: true })`,
+        ),
+      ),
+    ).toThrow("invalid question dictation handler");
     expect(() =>
       evaluatePluginClientBundle(
         "review",

@@ -68,9 +68,11 @@ function formatDuration(seconds: number): string {
 export function InlineDictationControls({
   dictation,
   disabled,
+  onStart = dictation.startDictation,
 }: {
   dictation: UseDictationResult;
   disabled: boolean;
+  onStart?: () => void;
 }) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
@@ -82,7 +84,7 @@ export function InlineDictationControls({
         size="md"
         disabled={disabled}
         accessibilityLabel={t("message.dictation.start")}
-        onPress={dictation.startDictation}
+        onPress={onStart}
       >
         <Mic
           size={iconSize}

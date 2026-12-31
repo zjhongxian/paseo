@@ -1,9 +1,14 @@
-import type { PluginClientContext, PluginComposer, PluginHostProps } from "@getpaseo/plugin/client";
+import type {
+  PluginClientContext,
+  PluginComposer,
+  PluginHostProps,
+  PluginQuestionDictation,
+} from "@getpaseo/plugin/client";
 import { appendAudio, finishDictation, liveDictation } from "../../shared/live.js";
 import { LiveText } from "../../shared/live-text.js";
 import { type Bar, showBar } from "./bar.js";
 import { type ComposerDom, cursorIn, pressSend, promptIn } from "./composer-dom.js";
-import { isLocalHost } from "./local-host.js";
+import { findLocalHost, isLocalHost } from "./local-host.js";
 import { startRecorder, toBase64 } from "./recorder.js";
 
 export interface DictationOptions {
@@ -17,6 +22,7 @@ export interface DictationOptions {
 }
 
 type Ending = "keep" | "send";
+type QuestionOptions = PluginQuestionDictation & { client: PluginClientContext };
 
 // A function, because phones load this module too and have no `navigator.language`.
 function labels() {
@@ -31,6 +37,21 @@ let active: Dictation | null = null;
 export function toggleDictation(options: DictationOptions): void {
   if (active) void active.finish("keep");
   else active = new Dictation(options);
+}
+
+export function startQuestionDictation(
+  client: PluginClientContext,
+  target: PluginQuestionDictation,
+) {
+  if (active) {
+    void active.finish("keep");
+    target.onClose(null);
+    return () => {};
+  }
+  findLocalHost();
+  const session = new Dictation({ ...target, client });
+  active = session;
+  return () => session.dispose();
 }
 
 /** Ends the dictation of a composer that is going away, and keeps its text. */
@@ -55,13 +76,15 @@ class Dictation {
   private finishing = false;
   private disposed = false;
 
-  constructor(private readonly options: DictationOptions) {
-    const { client, dom } = options;
+  constructor(private readonly options: DictationOptions | QuestionOptions) {
+    const { client } = options;
+    const dom = "dom" in options ? options.dom : options;
     this.root = dom.root;
-    const prompt = options.composer().prompt;
+    const prompt = this.editor().prompt;
     this.text = new LiveText(prompt, cursorIn(dom.root, prompt));
     this.bar = showBar({
       toolbar: dom.toolbar,
+      inline: "onClose" in options,
       theme: options.theme,
       labels: labels(),
       onCancel: () => this.cancel(),
@@ -101,16 +124,18 @@ class Dictation {
       });
       if (this.disposed) return;
       const prompt = this.show(text);
-      this.dispose();
+      this.dispose({ text: prompt, cursor: this.text.cursor, send: ending === "send" });
+      if ("onClose" in this.options) return;
       if (ending === "send" && prompt.trim() && (await pressSend(this.root, prompt))) return;
-      if (this.root.isConnected && this.options.dom.toolbar.offsetWidth > 0) await this.focus();
+      if (this.root.isConnected && this.options.dom.toolbar.offsetWidth > 0)
+        await this.focus(this.options.composer());
     } catch (error) {
       this.fail(error instanceof Error ? error.message : String(error));
     }
   }
 
   /** Releases everything. The prompt keeps the text it shows. */
-  dispose(): void {
+  dispose(result: Parameters<PluginQuestionDictation["onClose"]>[0] = null): void {
     if (this.disposed) return;
     this.disposed = true;
     if (active === this) active = null;
@@ -118,6 +143,7 @@ class Dictation {
     this.stopRecording();
     this.unsubscribe();
     this.bar.remove();
+    if ("onClose" in this.options) this.options.onClose(result);
   }
 
   private stopRecording(): void {
@@ -129,8 +155,10 @@ class Dictation {
     if (this.disposed) return;
     const prompt = this.text.cancel();
     this.dispose();
-    this.options.composer().setPrompt(prompt);
-    void this.focus();
+    if ("onClose" in this.options) return;
+    const composer = this.options.composer();
+    composer.setPrompt(prompt);
+    void this.focus(composer);
   }
 
   private fail(message: string): void {
@@ -139,16 +167,17 @@ class Dictation {
     this.options.onError(message);
   }
 
-  private focus(): Promise<void> {
+  private focus(composer: PluginComposer): Promise<void> {
     const { cursor } = this.text;
-    return this.options
-      .composer()
-      .focus({ selection: { start: cursor, end: cursor } })
-      .catch(() => {}); // The user moved on; the text is already in the prompt.
+    return composer.focus({ selection: { start: cursor, end: cursor } }).catch(() => {}); // The user moved on; the text is already in the prompt.
+  }
+
+  private editor() {
+    return "composer" in this.options ? this.options.composer() : this.options;
   }
 
   private show(heard: string): string {
-    const composer = this.options.composer();
+    const composer = this.editor();
     const prompt = this.text.update(heard, promptIn(this.root) ?? composer.prompt);
     composer.setPrompt(prompt);
     return prompt;

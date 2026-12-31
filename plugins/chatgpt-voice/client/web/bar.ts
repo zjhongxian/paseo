@@ -10,6 +10,8 @@ const ICONS = {
 
 export interface BarOptions {
   toolbar: HTMLElement;
+  /** A question has a dedicated row that scrolls and clips with its form. */
+  inline?: boolean;
   theme: PluginHostProps["theme"];
   labels: { cancel: string; stop: string; send: string };
   onCancel(): void;
@@ -56,10 +58,9 @@ function createButton(icon: string, label: string, onPress: () => void): HTMLBut
 export function showBar(options: BarOptions): Bar {
   const { colors } = options.theme;
   const element = document.createElement("div");
-  element.popover = "manual";
   element.dataset.testid = "chatgpt-voice-bar";
   Object.assign(element.style, {
-    position: "fixed",
+    position: options.inline ? "relative" : "fixed",
     inset: "auto",
     margin: "0",
     padding: "0",
@@ -94,8 +95,13 @@ export function showBar(options: BarOptions): Bar {
   Object.assign(actions.style, { display: "flex", gap: "8px" });
   actions.append(stop, send);
   element.append(cancel, canvas, actions);
-  document.body.append(element);
-  element.showPopover();
+  if (options.inline) {
+    options.toolbar.append(element);
+  } else {
+    element.popover = "manual";
+    document.body.append(element);
+    element.showPopover();
+  }
 
   const levels: number[] = [];
   let changed = true;
@@ -126,8 +132,8 @@ export function showBar(options: BarOptions): Bar {
       options.onHidden();
       return;
     }
-    const left = `${rect.left}px`;
-    const top = `${rect.top + (rect.height - HEIGHT) / 2}px`;
+    const left = options.inline ? "auto" : `${rect.left}px`;
+    const top = options.inline ? "auto" : `${rect.top + (rect.height - HEIGHT) / 2}px`;
     const width = `${rect.width}px`;
     const { style } = element;
     if (style.left !== left || style.top !== top || style.width !== width) {

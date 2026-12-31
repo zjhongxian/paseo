@@ -66,9 +66,23 @@ export interface PluginComposer {
 
 export interface PluginComposerItemProps extends PluginHostProps {}
 
+/** A question owns its draft and submit action independently of the chat composer. */
+export interface PluginQuestionDictation {
+  hostId: string;
+  theme: PluginHostProps["theme"];
+  root: HTMLElement;
+  toolbar: HTMLElement;
+  prompt: string;
+  setPrompt(text: string): void;
+  onClose(result: { text: string; cursor: number; send: boolean } | null): void;
+  onError(message: string): void;
+}
+
 export interface PluginComposerItemContribution {
   id: string;
   Component: ComponentType<PluginComposerItemProps>;
+  /** Web only. Return a cleanup that releases the microphone if the question disappears. */
+  startQuestionDictation?(target: PluginQuestionDictation): () => void;
 }
 
 const PluginComposerContext = createContext<PluginComposer | null>(null);

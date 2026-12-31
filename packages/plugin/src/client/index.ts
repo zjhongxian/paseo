@@ -106,6 +106,7 @@ export type {
   PluginComposerFocusOptions,
   PluginComposerItemContribution,
   PluginComposerItemProps,
+  PluginQuestionDictation,
   PluginComposerSelector,
 } from "./composer.js";
 export type {

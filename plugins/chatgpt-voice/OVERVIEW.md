@@ -12,6 +12,8 @@ Press the microphone in any composer, or Ctrl+D (Cmd+D on macOS).
 
 You can edit the prompt while dictating. Leaving the composer stops the recording and keeps the text.
 
+The microphone in a question's text field opens the same live editor. Stop keeps the answer for editing. The arrow or Enter advances to the next question or submits the last one. Cancel restores the answer you started with. The chat draft stays separate.
+
 ## Setup
 
 Sign in to Codex with ChatGPT, then turn on ChatGPT live dictation in the host's Voice settings. The language comes from dictation in the same settings.

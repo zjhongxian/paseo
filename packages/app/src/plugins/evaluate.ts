@@ -467,10 +467,20 @@ export function runPluginClientBundle(
       if (!isComponentType(contribution.Component)) {
         throw new Error(`Composer item ${normalizedId} is not a component`);
       }
+      if (
+        contribution.startQuestionDictation !== undefined &&
+        typeof contribution.startQuestionDictation !== "function"
+      ) {
+        throw new Error(`Composer item ${normalizedId} has an invalid question dictation handler`);
+      }
       composerItemIds.add(normalizedId);
       return register(
         collector.composerItems,
-        { id: normalizedId, Component: contribution.Component },
+        {
+          id: normalizedId,
+          Component: contribution.Component,
+          startQuestionDictation: contribution.startQuestionDictation,
+        },
         () => composerItemIds.delete(normalizedId),
       );
     },

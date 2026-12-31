@@ -3,6 +3,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useState, useCallback, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { awaitsDictationDecision, useDictation } from "@/hooks/use-dictation";
+import { useStableEvent } from "@/hooks/use-stable-event";
 import { appendDictation } from "@/dictation/result";
 import {
   InlineDictationControls,
@@ -26,8 +27,20 @@ import type { PendingPermission } from "@/types/shared";
 import type { AgentPermissionResponse } from "@getpaseo/protocol/agent-types";
 import { isWeb } from "@/constants/platform";
 import { FormTextInput } from "@/components/ui/form-field";
-import { CONTROL_FOCUS_RING_EXTENT } from "@/components/ui/control-geometry";
+import {
+  CONTROL_FOCUS_RING_EXTENT,
+  TOOLBAR_CONTROL_HEIGHT,
+} from "@/components/ui/control-geometry";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
+import type {
+  PluginComposerItemContribution,
+  PluginQuestionDictation,
+} from "@getpaseo/plugin/client";
+import { toPluginTheme } from "@/plugins/theme";
+import { composerMinInputHeight } from "@/constants/presentation";
+import { composerToolbarOverhang } from "@/composer/input/toolbar-rails";
+import { composerEditorStyles } from "@/composer/input/editor-styles";
+import { bySizing } from "@/components/ui/control-sizing";
 import { ScrollableCodeSurface } from "@/components/ui/scrollable-code-surface";
 import { createAssistantImageOccurrenceKey } from "@/assistant-image/acquisition-cache";
 import {
@@ -47,7 +60,13 @@ import {
   type QuestionOption,
 } from "./question-form-card-core";
 
+export interface QuestionVoice {
+  hostId: string;
+  start: NonNullable<PluginComposerItemContribution["startQuestionDictation"]>;
+}
+
 interface QuestionFormCardProps {
+  voice?: QuestionVoice;
   client?: DaemonClient | null;
   permission: PendingPermission;
   onRespond: (response: AgentPermissionResponse) => void;
@@ -310,6 +329,8 @@ function QuestionNav({
 }
 
 interface QuestionOtherInputProps {
+  voice?: QuestionVoice;
+  theme: PluginQuestionDictation["theme"];
   client?: DaemonClient | null;
   onDictatingChange: (active: boolean) => void;
   qIndex: number;
@@ -323,6 +344,8 @@ interface QuestionOtherInputProps {
 }
 
 function QuestionOtherInput({
+  voice,
+  theme,
   client = null,
   onDictatingChange,
   qIndex,
@@ -347,9 +370,76 @@ function QuestionOtherInput({
     onTranscript: (text) => handleChange(appendDictation(value, text)),
   });
   const { status, partialTranscript, startError, error } = dictation;
+  const [live, setLive] = useState<
+    | (QuestionVoice & { prompt: string; cursor: number; theme: PluginQuestionDictation["theme"] })
+    | null
+  >(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const rootRef = useRef<View>(null);
+  const toolbarRef = useRef<View>(null);
+  const pending = useRef<{ cursor: number; send: boolean } | null>(null);
   const active = status.kind !== "idle";
   const needsDecision = awaitsDictationDecision(status);
   useLayoutEffect(() => onDictatingChange(active), [active, onDictatingChange]);
+
+  const startLive = useCallback(() => {
+    if (!isWeb || !voice) return;
+    const input = inputRef.current?.getNativeRef();
+    const cursor = input instanceof HTMLInputElement ? input.selectionStart : null;
+    setLiveError(null);
+    onDictatingChange(true);
+    setLive({ ...voice, prompt: value, cursor: cursor ?? value.length, theme });
+  }, [voice, inputRef, value, theme, onDictatingChange]);
+
+  const commitLive = useStableEvent(handleChange);
+
+  useLayoutEffect(() => {
+    if (!isWeb || !live) return;
+    const root = rootRef.current as unknown as HTMLElement;
+    const toolbar = toolbarRef.current as unknown as HTMLElement;
+    const editor = inputRef.current;
+    editor?.focus();
+    editor?.setSelection({ start: live.cursor, end: live.cursor });
+    root.scrollIntoView({ block: "nearest" });
+    let mounted = true;
+    const release = live.start({
+      hostId: live.hostId,
+      theme: live.theme,
+      root,
+      toolbar,
+      prompt: live.prompt,
+      setPrompt: (text) => {
+        editor?.replaceText(text);
+        const input = editor?.getNativeRef();
+        if (input instanceof HTMLTextAreaElement) input.scrollTop = input.scrollHeight;
+      },
+      onError: setLiveError,
+      onClose(result) {
+        if (!mounted) return;
+        if (result) commitLive(result.text);
+        pending.current = {
+          cursor: result?.cursor ?? live.cursor,
+          send: Boolean(result?.send && result.text.trim()),
+        };
+        setLive(null);
+        onDictatingChange(false);
+      },
+    });
+    return () => {
+      mounted = false;
+      release();
+    };
+  }, [live, commitLive, inputRef, onDictatingChange]);
+
+  // Wait for the card to unlock and render the final answer before advancing or submitting.
+  useLayoutEffect(() => {
+    if (live || !pending.current) return;
+    const { cursor, send } = pending.current;
+    pending.current = null;
+    inputRef.current?.focus();
+    inputRef.current?.setSelection({ start: cursor, end: cursor });
+    if (send) onSubmit();
+  }, [live, inputRef, onSubmit]);
 
   // Only the final transcript is an answer. Restore the draft on cancellation and
   // leave the editor in charge of normal keystrokes (including IME composition).
@@ -365,14 +455,37 @@ function QuestionOtherInput({
   const disabled =
     isResponding ||
     !client?.isConnected ||
-    client.getLastServerInfoMessage()?.capabilities?.voice?.dictation.enabled === false;
+    (!voice && client.getLastServerInfoMessage()?.capabilities?.voice?.dictation.enabled === false);
   const message = startError
     ? t(`message.dictation.${startError}`)
     : (resolveDictationResultText({ t, status, errorText: error ?? undefined }) ?? error);
   const actions = useMemo(
-    () => <InlineDictationControls dictation={dictation} disabled={disabled} />,
-    [dictation, disabled],
+    () => (
+      <InlineDictationControls
+        dictation={dictation}
+        disabled={disabled}
+        onStart={voice ? startLive : undefined}
+      />
+    ),
+    [dictation, disabled, voice, startLive],
   );
+  if (live) {
+    return (
+      <View ref={rootRef} style={composerEditorStyles.inputWrapper}>
+        <FormTextInput
+          ref={inputRef}
+          accessibilityLabel={accessibilityLabel}
+          placeholder={placeholder}
+          initialValue={live.prompt}
+          multiline
+          appearance="flush"
+          frameStyle={styles.liveFrame}
+          inputStyle={composerEditorStyles.textInput}
+        />
+        <View ref={toolbarRef} style={styles.liveToolbar} />
+      </View>
+    );
+  }
   return (
     <>
       <FormTextInput
@@ -387,6 +500,7 @@ function QuestionOtherInput({
         blurOnSubmit={false}
         trailing={actions}
       />
+      {liveError ? <Alert variant="error" description={liveError} size="sm" /> : null}
       {message ? <Alert variant="error" description={message} size="sm" /> : null}
       {status.kind === "paused" ? (
         <Alert description={t("message.dictation.paused")} size="sm" />
@@ -397,6 +511,7 @@ function QuestionOtherInput({
 
 export function QuestionFormCard({
   client,
+  voice,
   permission,
   onRespond,
   isResponding,
@@ -682,6 +797,8 @@ export function QuestionFormCard({
               {showTextInput ? (
                 <QuestionOtherInput
                   client={client}
+                  voice={voice}
+                  theme={toPluginTheme(theme)}
                   onDictatingChange={setDictating}
                   qIndex={resolvedActiveQuestionIndex}
                   inputRef={otherInputRef}
@@ -746,6 +863,21 @@ export function QuestionFormCard({
 }
 
 const styles = StyleSheet.create((theme) => ({
+  liveFrame: {
+    backgroundColor: "transparent",
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    minHeight: composerMinInputHeight,
+    height: composerMinInputHeight,
+  },
+  liveToolbar: {
+    minHeight: TOOLBAR_CONTROL_HEIGHT,
+    justifyContent: "center",
+    marginHorizontal: bySizing({
+      pointer: -composerToolbarOverhang("disc", "pointer"),
+      touch: -composerToolbarOverhang("disc", "touch"),
+    }),
+  },
   container: {
     padding: theme.spacing[3],
     borderRadius: theme.spacing[2],

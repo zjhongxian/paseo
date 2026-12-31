@@ -64,7 +64,7 @@ import { isPromptInActiveSegment } from "@/components/rewind/use-rewind-capabili
 import { returnToTimelineTail } from "./timeline-tail-navigation";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { ToolCallDetailsContent } from "@/components/tool-call-details";
-import { QuestionFormCard } from "@/components/question-form-card";
+import { QuestionFormCard, type QuestionVoice } from "@/components/question-form-card";
 import {
   ToolCallExpansionContext,
   useAgentToolCallExpansion,
@@ -162,6 +162,7 @@ function BottomOverlayInset({ height }: { height: number }) {
 function renderPendingPermissionsNode(input: {
   pendingPermissions: PendingPermission[];
   client: DaemonClient | null;
+  voice?: QuestionVoice;
 }): ReactNode {
   if (input.pendingPermissions.length === 0) {
     return null;
@@ -169,7 +170,12 @@ function renderPendingPermissionsNode(input: {
   return (
     <View style={stylesheet.permissionsContainer}>
       {input.pendingPermissions.map((permission) => (
-        <PermissionRequestCard key={permission.key} permission={permission} client={input.client} />
+        <PermissionRequestCard
+          key={permission.key}
+          permission={permission}
+          client={input.client}
+          voice={input.voice}
+        />
       ))}
     </View>
   );
@@ -1092,14 +1098,17 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
       ],
     );
 
-    const pendingPermissionsNode = useMemo(
-      () =>
-        renderPendingPermissionsNode({
-          pendingPermissions: pendingPermissionItems,
-          client,
-        }),
-      [client, pendingPermissionItems],
-    );
+    const plugins = useInstalledPlugins();
+    const pendingPermissionsNode = useMemo(() => {
+      const start = plugins
+        .find((plugin) => plugin.serverId === resolvedServerId && plugin.id === "chatgpt-voice")
+        ?.composerItems.find((item) => item.startQuestionDictation)?.startQuestionDictation;
+      return renderPendingPermissionsNode({
+        pendingPermissions: pendingPermissionItems,
+        client,
+        voice: start ? { hostId: resolvedServerId, start } : undefined,
+      });
+    }, [client, pendingPermissionItems, plugins, resolvedServerId]);
     const turnFooterNode = useMemo(
       () =>
         isTurnActive || bottomTurnFooterHost ? (
@@ -1205,7 +1214,7 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         }),
     );
     const insideChatFooter = useInsidePluginChatFooter();
-    const hasChatFooterItems = useInstalledPlugins().some(
+    const hasChatFooterItems = plugins.some(
       (plugin) => plugin.serverId === resolvedServerId && plugin.chatFooterItems.length > 0,
     );
     const pluginFooters = useMemo(
@@ -1623,9 +1632,11 @@ function PermissionActionButton({
 function PermissionRequestCard({
   permission,
   client,
+  voice,
 }: {
   permission: PendingPermission;
   client: DaemonClient | null;
+  voice?: QuestionVoice;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsCompactFormFactor();
@@ -1775,6 +1786,7 @@ function PermissionRequestCard({
       <MarkdownOccurrenceContext.Provider value={occurrenceContext}>
         <QuestionFormCard
           client={client}
+          voice={voice}
           permission={permission}
           onRespond={handleResponse}
           isResponding={isResponding}

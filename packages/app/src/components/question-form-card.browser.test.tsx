@@ -8,9 +8,48 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n as testI18n } from "@/i18n/i18next";
 import type { PendingPermission } from "@/types/shared";
 import { QuestionFormCard } from "./question-form-card";
+import { startQuestionDictation } from "../../../../plugins/chatgpt-voice/client/web/dictation";
+import type { PluginClientContext, PluginQuestionDictation } from "@getpaseo/plugin/client";
+import type { RecorderHandlers } from "../../../../plugins/chatgpt-voice/client/web/recorder";
 
 // Load translations so controls expose their real accessible names.
 void testI18n;
+
+let recorder: RecorderHandlers;
+const releaseMic = vi.fn();
+vi.mock("../../../../plugins/chatgpt-voice/client/web/recorder", async (load) => ({
+  ...(await load<typeof import("../../../../plugins/chatgpt-voice/client/web/recorder")>()),
+  startRecorder: async (handlers: RecorderHandlers) => {
+    recorder = handlers;
+    return releaseMic;
+  },
+}));
+
+function liveVoice() {
+  let receive: (event: { type: string; text?: string; message?: string }) => void;
+  const unsubscribe = vi.fn();
+  const subscribe = vi.fn((_contract, _input, handler) => {
+    receive = handler;
+    return unsubscribe;
+  });
+  const rpc = vi.fn(async ({ name }: { name: string }) =>
+    name === "dictation.finish" ? { text: "最终答案" } : {},
+  );
+  const client = { subscribe, rpc } as unknown as PluginClientContext;
+  return {
+    hostId: "host",
+    start: (target: PluginQuestionDictation) => startQuestionDictation(client, target),
+    subscribe,
+    rpc,
+    unsubscribe,
+    fail: () => receive({ type: "failed", message: "Speech connection lost" }),
+    preview(text: string) {
+      receive({ type: "started" });
+      recorder.onAudio(new Uint8Array([1, 2]));
+      receive({ type: "text", text });
+    },
+  };
+}
 
 let emitAudio: DictationAudioSourceConfig["onPcmSegment"];
 const startCapture = vi.fn(async () => {});
@@ -103,7 +142,11 @@ function buildPermission(
   };
 }
 
-function mountCard(question: Record<string, unknown>, following: Record<string, unknown>[] = []) {
+function mountCard(
+  question: Record<string, unknown>,
+  following: Record<string, unknown>[] = [],
+  live?: ReturnType<typeof liveVoice>,
+) {
   const onRespond = vi.fn<(response: AgentPermissionResponse) => void>();
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -112,6 +155,7 @@ function mountCard(question: Record<string, unknown>, following: Record<string, 
   act(() =>
     root.render(
       <QuestionFormCard
+        voice={live}
         client={client as unknown as DaemonClient}
         permission={buildPermission(question, following)}
         onRespond={onRespond}
@@ -186,6 +230,95 @@ const singleSelectQuestion = {
 };
 
 describe("QuestionFormCard other answers", () => {
+  it("uses the live composer stream and toolbar, then keeps the final answer for editing", async () => {
+    const live = liveVoice();
+    const card = mountCard(multiSelectQuestion, [], live);
+    card.check("Apple");
+    card.type("已有");
+    await card.clickButton("Start voice dictation");
+    expect(card.client.startDictationStream).not.toHaveBeenCalled();
+    expect(live.subscribe.mock.calls[0][0].name).toBe("dictation.live");
+    const bar = card.view.getByTestId("chatgpt-voice-bar");
+    expect(bar.querySelector("canvas")!.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      card.otherInput().getBoundingClientRect().bottom,
+    );
+    act(() => live.preview("实时文字"));
+    expect(card.otherInput().value).toBe("已有实时文字");
+    expect(card.onRespond).not.toHaveBeenCalled();
+    await act(async () => within(bar).getAllByRole("button")[1].click());
+    expect(live.rpc.mock.calls.map(([contract]) => contract.name)).toEqual([
+      "dictation.audio",
+      "dictation.finish",
+    ]);
+    expect(card.otherInput().value).toBe("已有最终答案");
+    expect(card.onRespond).not.toHaveBeenCalled();
+    card.submit();
+    expect(card.submittedAnswers().Fruits).toBe("Apple, 已有最终答案");
+  });
+
+  it("uses the arrow to answer the current question with the final text", async () => {
+    const live = liveVoice();
+    const card = mountCard(singleSelectQuestion, [], live);
+    card.check("Codex");
+    await card.clickButton("Start voice dictation");
+    act(() => live.preview("部分"));
+    await act(async () =>
+      within(card.view.getByTestId("chatgpt-voice-bar")).getAllByRole("button")[2].click(),
+    );
+    expect(card.submittedAnswers().Provider).toBe("最终答案");
+    expect(card.onRespond).toHaveBeenCalledOnce();
+  });
+
+  it("restores the draft on cancel and releases a live stream when the question disappears", async () => {
+    const live = liveVoice();
+    const card = mountCard(singleSelectQuestion, [multiSelectQuestion], live);
+    card.type("保留");
+    await card.clickButton("Start voice dictation");
+    act(() => live.preview("临时文字"));
+    await card.clickButton("Next");
+    expect(card.otherInput().value).toBe("保留临时文字");
+    await act(async () =>
+      within(card.view.getByTestId("chatgpt-voice-bar")).getAllByRole("button")[0].click(),
+    );
+    expect(card.otherInput().value).toBe("保留");
+    await card.clickButton("Start voice dictation");
+    releaseMic.mockClear();
+    card.removeQuestion();
+    expect(releaseMic).toHaveBeenCalledOnce();
+    expect(live.unsubscribe).toHaveBeenCalledTimes(2);
+    expect(card.onRespond).not.toHaveBeenCalled();
+  });
+
+  it("shows the latest words in a long answer and advances on Enter without sending the form", async () => {
+    const live = liveVoice();
+    const card = mountCard(singleSelectQuestion, [multiSelectQuestion], live);
+    await card.clickButton("Start voice dictation");
+    act(() => live.preview("长文本".repeat(200)));
+    const editor = card.otherInput();
+    expect(editor.scrollTop).toBeGreaterThan(0);
+    await act(async () => {
+      editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    expect(card.onRespond).not.toHaveBeenCalled();
+    card.check("Apple");
+    card.submit();
+    expect(card.submittedAnswers()).toMatchObject({ Provider: "最终答案", Fruits: "Apple" });
+  });
+
+  it("keeps the draft and unlocks the question if live transcription fails", async () => {
+    const live = liveVoice();
+    const card = mountCard(singleSelectQuestion, [], live);
+    card.type("原文");
+    await card.clickButton("Start voice dictation");
+    act(() => live.preview("临时"));
+    act(() => live.fail());
+    expect(card.view.getByText("Speech connection lost")).toBeTruthy();
+    expect(card.otherInput().value).toBe("原文");
+    card.submit();
+    expect(card.submittedAnswers().Provider).toBe("原文");
+  });
+
   it("places the microphone inside the right edge of the answer field", () => {
     const card = mountCard(singleSelectQuestion);
     const input = card.otherInput();

@@ -1,7 +1,7 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { Platform } from "react-native";
 import { COMPOSER_SCOPE, createLiveDictation, TOGGLE_ACTION } from "./client/live-dictation.js";
-import { stopDictation } from "./client/web/dictation.js";
+import { startQuestionDictation, stopDictation } from "./client/web/dictation.js";
 
 export default function contribute(client: PluginClientContext) {
   // Phones keep Paseo's own dictation.
@@ -12,6 +12,10 @@ export default function contribute(client: PluginClientContext) {
     combo: "Mod+D",
     when: { scope: COMPOSER_SCOPE },
   });
-  client.addComposerItem({ id: "live-dictation", Component: createLiveDictation(client) });
+  client.addComposerItem({
+    id: "live-dictation",
+    Component: createLiveDictation(client),
+    startQuestionDictation: (target) => startQuestionDictation(client, target),
+  });
   return stopDictation;
 }
